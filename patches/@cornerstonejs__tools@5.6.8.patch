@@ -1,5 +1,5 @@
 diff --git a/dist/esm/stateManagement/annotation/AnnotationRenderingEngine.js b/dist/esm/stateManagement/annotation/AnnotationRenderingEngine.js
-index d32fa9e748526b0d57819b48139b4d6b69f11957..73c6cfafe21e79d468d88a8c34c6ecdffafd9a30 100644
+index d32fa9e748526b0d57819b48139b4d6b69f11957..2c3693db16071f8d7c9d8d2b9b2925c51d23e588 100644
 --- a/dist/esm/stateManagement/annotation/AnnotationRenderingEngine.js
 +++ b/dist/esm/stateManagement/annotation/AnnotationRenderingEngine.js
 @@ -10,20 +10,32 @@ class AnnotationRenderingEngine {
@@ -46,6 +46,40 @@ index d32fa9e748526b0d57819b48139b4d6b69f11957..73c6cfafe21e79d468d88a8c34c6ecdf
          };
          this._viewportElements = new Map();
      }
+@@ -86,12 +98,21 @@ class AnnotationRenderingEngine {
+             renderingEngineId,
+             viewportId,
+         };
++        // Radimal: one tool's renderAnnotation throwing must not skip the tools after it or
++        // drawSvg's cleanup of stale SVG. The first error is rethrown once all have drawn, so
++        // it is still reported.
++        let firstError = null;
+         drawSvg(element, (svgDrawingHelper) => {
+             let anyRendered = false;
+             const handleDrawSvg = (tool) => {
+                 if (tool.renderAnnotation) {
+-                    const rendered = tool.renderAnnotation(enabledElement, svgDrawingHelper);
+-                    anyRendered = anyRendered || rendered;
++                    try {
++                        const rendered = tool.renderAnnotation(enabledElement, svgDrawingHelper);
++                        anyRendered = anyRendered || rendered;
++                    }
++                    catch (error) {
++                        firstError = firstError || error;
++                    }
+                 }
+             };
+             enabledTools.forEach(handleDrawSvg);
+@@ -99,6 +120,9 @@ class AnnotationRenderingEngine {
+                 triggerEvent(element, Events.ANNOTATION_RENDERED, { ...eventDetail });
+             }
+         });
++        if (firstError) {
++            throw firstError;
++        }
+     }
+     _reset() {
+         window.cancelAnimationFrame(this._animationFrameHandle);
 diff --git a/dist/esm/tools/MagnifyTool.js b/dist/esm/tools/MagnifyTool.js
 index 62b1d6b95996744b9ad11521623123b49d1888b3..fede5a1af45787a8007ba8a46135e9b29c9dcf02 100644
 --- a/dist/esm/tools/MagnifyTool.js
@@ -64,7 +98,7 @@ index 62b1d6b95996744b9ad11521623123b49d1888b3..fede5a1af45787a8007ba8a46135e9b2
                  position[0] + deltaPointsWorld[0],
                  position[1] + deltaPointsWorld[1],
 diff --git a/dist/esm/utilities/getAnnotationNearPoint.js b/dist/esm/utilities/getAnnotationNearPoint.js
-index df5c6be10fb302ed5d2add06047bf9fd1cfc3324..690ef6070cf1437dad3af0c064cd5dc0389950ee 100644
+index df5c6be10fb302ed5d2add06047bf9fd1cfc3324..18ae6cf5b3845e9171c66b73ec0386ece3f51c44 100644
 --- a/dist/esm/utilities/getAnnotationNearPoint.js
 +++ b/dist/esm/utilities/getAnnotationNearPoint.js
 @@ -1,6 +1,13 @@
@@ -81,7 +115,25 @@ index df5c6be10fb302ed5d2add06047bf9fd1cfc3324..690ef6070cf1437dad3af0c064cd5dc0
  function getAnnotationNearPoint(element, canvasPoint, proximity = 5) {
      const enabledElement = getEnabledElement(element);
      if (!enabledElement) {
-@@ -25,14 +32,17 @@ function getAnnotationNearPointOnEnabledElement(enabledElement, point, proximity
+@@ -16,7 +23,16 @@ function getAnnotationNearPointOnEnabledElement(enabledElement, point, proximity
+     }
+     const { _toolInstances: tools } = toolGroup;
+     for (const name in tools) {
+-        const found = findAnnotationNearPointByTool(tools[name], enabledElement, point, proximity);
++        // Radimal: one tool whose filter or hit-test throws must not stop right-click and
++        // double-click finding the others (right-click Delete is how a reader removes a
++        // measurement that can't be drawn).
++        let found = null;
++        try {
++            found = findAnnotationNearPointByTool(tools[name], enabledElement, point, proximity);
++        }
++        catch (error) {
++            console.warn(`getAnnotationNearPoint: skipping ${name}`, error);
++        }
+         if (found) {
+             return found;
+         }
+@@ -25,14 +41,17 @@ function getAnnotationNearPointOnEnabledElement(enabledElement, point, proximity
  }
  function findAnnotationNearPointByTool(tool, enabledElement, point, proximity) {
      const { viewport } = enabledElement;

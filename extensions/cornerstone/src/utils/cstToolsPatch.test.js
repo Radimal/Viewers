@@ -19,6 +19,11 @@ jest.mock('@cornerstonejs/tools/stateManagement/annotation/annotationState.js', 
 jest.mock('@cornerstonejs/tools/stateManagement/annotation/annotationVisibility.js', () => ({
   isAnnotationVisible: uid => uid !== 'hidden',
 }));
+const mockDrawnTools = [];
+jest.mock('@cornerstonejs/tools/utilities/getToolsWithModesForElement.js', () => () => mockDrawnTools);
+jest.mock('@cornerstonejs/tools/drawingSvg/index.js', () => ({
+  draw: (_el, fn) => fn({}),
+}));
 
 import { getAnnotationNearPoint } from '@cornerstonejs/tools/utilities/getAnnotationNearPoint.js';
 import { annotationRenderingEngine } from '@cornerstonejs/tools/stateManagement/annotation/AnnotationRenderingEngine.js';
@@ -55,6 +60,20 @@ describe('right-click finds only what is drawn', () => {
     expect(getAnnotationNearPoint(element, [0, 0])).toBeNull();
   });
 
+  it("still finds other tools' measurements when one tool's filter throws", () => {
+    setAnnotations('a');
+    const broken = {
+      ...tool('Active'),
+      filterInteractableAnnotationsForElement: () => {
+        throw new Error('filter failed');
+      },
+    };
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    mockToolGroup._toolInstances = { Broken: broken, Length: tool('Active') };
+    expect(getAnnotationNearPoint(element, [0, 0])?.annotationUID).toBe('a');
+    console.warn.mockRestore();
+  });
+
   it('skips tools that are Disabled, since they are not drawn', () => {
     setAnnotations('a');
     mockToolGroup._toolInstances = { Length: tool('Disabled') };
@@ -63,20 +82,28 @@ describe('right-click finds only what is drawn', () => {
 });
 
 describe('one drawing error does not stop all measurement drawing', () => {
+  // Real browsers run the frame callback later, so _animationFrameSet is true when it throws.
+  // Queue it, as the browser does, so the test fails if the reset in the outer finally is lost.
+  let frames;
+  const flushFrame = () => frames.shift()?.();
   beforeEach(() => {
-    jest.spyOn(window, 'requestAnimationFrame').mockImplementation(cb => {
-      cb();
-      return 1;
-    });
+    frames = [];
+    jest.spyOn(window, 'requestAnimationFrame').mockImplementation(cb => frames.push(cb));
+    jest.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {});
   });
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => {
+    jest.restoreAllMocks();
+    annotationRenderingEngine.removeViewportElement('bad', { id: 'bad' });
+  });
 
   it('keeps drawing other viewports after one throws', () => {
     const bad = { id: 'bad' };
     const good = { id: 'good' };
     annotationRenderingEngine.addViewportElement('bad', bad);
     annotationRenderingEngine.addViewportElement('good', good);
+    frames.length = 0;
     const drawn = [];
+    const triggerRender = annotationRenderingEngine._triggerRender;
     annotationRenderingEngine._triggerRender = el => {
       if (el === bad) {
         throw new Error('renderAnnotation failed');
@@ -84,10 +111,32 @@ describe('one drawing error does not stop all measurement drawing', () => {
       drawn.push(el.id);
     };
 
-    expect(() => annotationRenderingEngine.renderViewport(bad)).toThrow('renderAnnotation failed');
+    annotationRenderingEngine.renderViewport(bad);
+    expect(annotationRenderingEngine._animationFrameSet).toBe(true);
+    expect(flushFrame).toThrow('renderAnnotation failed');
     expect(annotationRenderingEngine._animationFrameSet).toBe(false);
 
     annotationRenderingEngine.renderViewport(good);
+    flushFrame();
     expect(drawn).toEqual(['good']);
+    annotationRenderingEngine._triggerRender = triggerRender;
+    annotationRenderingEngine.removeViewportElement('good', good);
+  });
+
+  it("draws every tool in a viewport when one tool's renderAnnotation throws, then rethrows", () => {
+    const drawn = [];
+    mockDrawnTools.length = 0;
+    mockDrawnTools.push(
+      {
+        renderAnnotation: () => {
+          throw new Error('renderAnnotation failed');
+        },
+      },
+      { renderAnnotation: () => drawn.push('Length') }
+    );
+    expect(() => annotationRenderingEngine._triggerRender({ id: 'vp' })).toThrow(
+      'renderAnnotation failed'
+    );
+    expect(drawn).toEqual(['Length']);
   });
 });
