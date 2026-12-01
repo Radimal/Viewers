@@ -16,6 +16,13 @@ const BODY_STREAM_CUT_OFF = new Set([
   'Error in body stream', // Firefox
 ]);
 
+// Set from pagehide (closing the tab, navigating away) until a bfcache restore brings it back.
+let pageUnloading = false;
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', () => (pageUnloading = true));
+  window.addEventListener('pageshow', () => (pageUnloading = false));
+}
+
 export function isTransportRejection(reason: unknown): boolean {
   if (typeof XMLHttpRequest !== 'undefined' && reason instanceof XMLHttpRequest) {
     return true;
@@ -24,10 +31,11 @@ export function isTransportRejection(reason: unknown): boolean {
     return true;
   }
   // dicomweb-client wraps the XHR in Error('request failed') with .request/.status. Status 0
-  // means no response at all (connection dropped, or the page torn down mid-load); a real HTTP
-  // status still escalates and reaches Sentry.
+  // alone is ambiguous: the server is unreachable (down, DNS, CORS, TLS) and must escalate. It
+  // is only noise while the page is being torn down, which cancels every in-flight request.
   const wrapped = reason as { request?: unknown; status?: unknown } | null;
   if (
+    pageUnloading &&
     reason instanceof Error &&
     typeof XMLHttpRequest !== 'undefined' &&
     wrapped.request instanceof XMLHttpRequest &&

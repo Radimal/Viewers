@@ -21,12 +21,19 @@ describe('isTransportRejection', () => {
     expect(isTransportRejection(new TypeError('Error in body stream'))).toBe(true); // Firefox
   });
 
-  it("recognizes dicomweb-client's 'request failed' only when no response came back", () => {
+  it("skips dicomweb-client's status-0 'request failed' only while the page is unloading", () => {
     const requestFailed = status =>
       Object.assign(new Error('request failed'), { request: new XMLHttpRequest(), status });
+    // Server unreachable (down, DNS, CORS, TLS) also ends in status 0: must still escalate.
+    expect(isTransportRejection(requestFailed(0))).toBe(false);
+
+    window.dispatchEvent(new Event('pagehide'));
     expect(isTransportRejection(requestFailed(0))).toBe(true);
     expect(isTransportRejection(requestFailed(500))).toBe(false);
     expect(isTransportRejection(requestFailed(401))).toBe(false);
+
+    window.dispatchEvent(new Event('pageshow')); // bfcache restore
+    expect(isTransportRejection(requestFailed(0))).toBe(false);
   });
 
   it('does NOT swallow real errors', () => {
