@@ -23,6 +23,18 @@ export function isTransportRejection(reason: unknown): boolean {
   if (reason instanceof TypeError && BODY_STREAM_CUT_OFF.has(reason.message)) {
     return true;
   }
+  // dicomweb-client wraps the XHR in Error('request failed') with .request/.status. Status 0
+  // means no response at all (connection dropped, or the page torn down mid-load); a real HTTP
+  // status still escalates and reaches Sentry.
+  const wrapped = reason as { request?: unknown; status?: unknown } | null;
+  if (
+    reason instanceof Error &&
+    typeof XMLHttpRequest !== 'undefined' &&
+    wrapped.request instanceof XMLHttpRequest &&
+    wrapped.status === 0
+  ) {
+    return true;
+  }
   const r = reason as { status?: unknown; responseURL?: unknown } | null;
   return typeof r?.status === 'number' && typeof r?.responseURL === 'string';
 }

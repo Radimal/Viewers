@@ -21,6 +21,14 @@ describe('isTransportRejection', () => {
     expect(isTransportRejection(new TypeError('Error in body stream'))).toBe(true); // Firefox
   });
 
+  it("recognizes dicomweb-client's 'request failed' only when no response came back", () => {
+    const requestFailed = status =>
+      Object.assign(new Error('request failed'), { request: new XMLHttpRequest(), status });
+    expect(isTransportRejection(requestFailed(0))).toBe(true);
+    expect(isTransportRejection(requestFailed(500))).toBe(false);
+    expect(isTransportRejection(requestFailed(401))).toBe(false);
+  });
+
   it('does NOT swallow real errors', () => {
     expect(isTransportRejection(new TypeError('Failed to fetch'))).toBe(false);
     // Safari uses 'Load failed' for a request that never connected too, so it escalates.
