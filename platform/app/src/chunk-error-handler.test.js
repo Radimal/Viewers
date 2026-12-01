@@ -27,6 +27,11 @@ describe('reloadOnChunkError', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
+  it('still reloads if the clock moved back since the last reload', () => {
+    sessionStorage.setItem('chunkErrorReloadedAt', String(Date.now() + 3_600_000));
+    expect(reloadOnChunkError('Loading CSS chunk 6214 failed.')).toBe(true);
+  });
+
   it('ignores other errors', () => {
     expect(reloadOnChunkError('request failed')).toBe(false);
     expect(reloadOnChunkError(undefined)).toBe(false);

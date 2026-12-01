@@ -10,7 +10,9 @@ export function reloadOnChunkError(message) {
     return false;
   }
   try {
-    if (Date.now() - Number(sessionStorage.getItem(LAST_RELOAD_KEY)) < MIN_RELOAD_INTERVAL_MS) {
+    // Negative means the clock moved back since the last reload; treat that as expired.
+    const elapsed = Date.now() - Number(sessionStorage.getItem(LAST_RELOAD_KEY));
+    if (elapsed >= 0 && elapsed < MIN_RELOAD_INTERVAL_MS) {
       return false;
     }
     sessionStorage.setItem(LAST_RELOAD_KEY, String(Date.now()));
