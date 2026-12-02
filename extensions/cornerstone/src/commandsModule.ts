@@ -959,7 +959,12 @@ function commandsModule({
     },
     setWindowLevel(props) {
       const { toolGroupId } = props;
-      const { viewportId } = _getActiveViewportEnabledElement();
+      // No active image viewport yet (hotkey pressed while the viewer loads) or a PDF, video or
+      // ECG viewport is active: nothing to act on. Throwing here raised the route error screen.
+      const viewportId = _getActiveViewportEnabledElement()?.viewportId;
+      if (!viewportId) {
+        return;
+      }
       const viewportToolGroupId = toolGroupService.getToolGroupForViewport(viewportId);
 
       if (toolGroupId && toolGroupId !== viewportToolGroupId) {
@@ -981,7 +986,10 @@ function commandsModule({
 
       const activeViewport = viewportGridService.getActiveViewportId();
       const viewport = cornerstoneViewportService.getCornerstoneViewport(activeViewport);
-      const metadata = viewport.getImageData().metadata;
+      const metadata = viewport?.getImageData?.()?.metadata;
+      if (!metadata) {
+        return;
+      }
 
       const modality = metadata.Modality;
 
@@ -1945,7 +1953,10 @@ function commandsModule({
       });
     },
     _handlePreviewAction: action => {
-      const { viewport } = _getActiveViewportEnabledElement();
+      const viewport = _getActiveViewportEnabledElement()?.viewport;
+      if (!viewport) {
+        return;
+      }
       const previewTools = getPreviewTools({ toolGroupService });
 
       previewTools.forEach(tool => {
@@ -1985,7 +1996,10 @@ function commandsModule({
       }
     },
     clearMarkersForMarkerLabelmap: () => {
-      const { viewport } = _getActiveViewportEnabledElement();
+      const viewport = _getActiveViewportEnabledElement()?.viewport;
+      if (!viewport) {
+        return;
+      }
       const toolGroup = cornerstoneTools.ToolGroupManager.getToolGroupForViewport(viewport.id);
       const toolInstance = toolGroup.getToolInstance('MarkerLabelmap');
 
@@ -1996,7 +2010,10 @@ function commandsModule({
       toolInstance.clearMarkers(viewport);
     },
     interpolateScrollForMarkerLabelmap: () => {
-      const { viewport } = _getActiveViewportEnabledElement();
+      const viewport = _getActiveViewportEnabledElement()?.viewport;
+      if (!viewport) {
+        return;
+      }
       const toolGroup = cornerstoneTools.ToolGroupManager.getToolGroupForViewport(viewport.id);
       const toolInstance = toolGroup.getToolInstance('MarkerLabelmap');
 
@@ -2007,7 +2024,10 @@ function commandsModule({
       toolInstance.interpolateScroll(viewport, 1);
     },
     toggleLabelmapAssist: async () => {
-      const { viewport } = _getActiveViewportEnabledElement();
+      const viewport = _getActiveViewportEnabledElement()?.viewport;
+      if (!viewport) {
+        return;
+      }
       const newState = !segmentAI.enabled;
       segmentAI.enabled = newState;
 
