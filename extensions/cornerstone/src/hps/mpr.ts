@@ -196,3 +196,30 @@ export const mpr: Types.HangingProtocol.Protocol = {
     },
   ],
 };
+
+// Radimal: MPR for a portrait monitor. Dorsal and sagittal side by side on top, a large axial
+// below. Layout boxes follow the viewport order above: axial, sagittal, coronal (dorsal).
+const portraitViewportStructure = {
+  layoutType: 'grid',
+  properties: {
+    rows: 2,
+    columns: 2,
+    layoutOptions: [
+      { x: 0, y: 1 / 3, width: 1, height: 2 / 3 },
+      { x: 1 / 2, y: 0, width: 1 / 2, height: 1 / 3 },
+      { x: 0, y: 0, width: 1 / 2, height: 1 / 3 },
+    ],
+  },
+};
+
+export const mprPortrait: Types.HangingProtocol.Protocol = {
+  ...mpr,
+  id: 'mprPortrait',
+  name: i18n.t('Hps:MPR Portrait'),
+  icon: 'layout-advanced-mpr-portrait',
+  stages: mpr.stages.map(stage => ({
+    ...stage,
+    name: stage.name.replace('1x3', 'Portrait'),
+    viewportStructure: portraitViewportStructure,
+  })),
+};
