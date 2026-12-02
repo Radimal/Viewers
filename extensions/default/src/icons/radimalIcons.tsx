@@ -237,6 +237,31 @@ export const ToolRotateFree = (props: IconProps) => (
   </svg>
 );
 
+// Portrait MPR: two small views on top, a large axial below.
+export const LayoutAdvancedMprPortrait = (props: IconProps) => (
+  <svg
+    width="29px"
+    height="18px"
+    viewBox="0 0 29 18"
+    {...props}
+  >
+    <g
+      fill="none"
+      stroke="currentColor"
+      transform="translate(1, 1)"
+    >
+      <rect
+        x="0"
+        y="0"
+        width="27"
+        height="16.2"
+        rx="2"
+      ></rect>
+      <path d="M0 5.4H27M13.5 0V5.4"></path>
+    </g>
+  </svg>
+);
+
 export const radimalIcons = {
   ToolMonitor,
   ToolRotateFree,
@@ -248,4 +273,5 @@ export const radimalIcons = {
   'close-windows': CloseWindows,
   'open-saved-windows': OpenSavedWindows,
   'tool-rotate-free': ToolRotateFree,
+  'layout-advanced-mpr-portrait': LayoutAdvancedMprPortrait,
 };

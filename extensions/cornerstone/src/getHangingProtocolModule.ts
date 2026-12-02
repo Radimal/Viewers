@@ -1,6 +1,6 @@
 import { fourUp } from './hps/fourUp';
 import { main3D } from './hps/main3D';
-import { mpr } from './hps/mpr';
+import { mpr, mprPortrait } from './hps/mpr';
 import { mprAnd3DVolumeViewport } from './hps/mprAnd3DVolumeViewport';
 import { only3D } from './hps/only3D';
 import { primary3D } from './hps/primary3D';
@@ -12,6 +12,10 @@ function getHangingProtocolModule() {
     {
       name: mpr.id,
       protocol: mpr,
+    },
+    {
+      name: mprPortrait.id,
+      protocol: mprPortrait,
     },
     {
       name: mprAnd3DVolumeViewport.id,
