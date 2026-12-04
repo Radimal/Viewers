@@ -1,5 +1,6 @@
 import { useSystem } from '../contextProviders/SystemProvider';
 import i18n from 'i18next';
+import { normalizePatientName } from './normalizePatientName';
 
 /**
  * Tab properties that drive which tab group is used for thumbnail display.
@@ -71,7 +72,8 @@ export function createStudyBrowserTabs(
 
   // Radimal: the Recent/All tabs are scoped to the primary study's patient,
   // not everything QIDO returned. Match on normalized patientName when both
-  // sides have one; fall back to institution + birth date otherwise.
+  // sides have one (token-sorted, so "Winnie ^Oliveria" and "Oliveria^Winnie"
+  // match); fall back to institution + birth date otherwise.
   const normalize = val => {
     if (val === undefined || val === null || val === '') {
       return '';
@@ -88,8 +90,8 @@ export function createStudyBrowserTabs(
     }
 
     return primaryStudies.some(p => {
-      const studyName = normalize(study.patientName);
-      const primaryName = normalize(p.patientName);
+      const studyName = normalizePatientName(study.patientName);
+      const primaryName = normalizePatientName(p.patientName);
 
       if (studyName && primaryName) {
         return studyName === primaryName;
