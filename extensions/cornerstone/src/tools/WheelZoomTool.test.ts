@@ -9,9 +9,14 @@ const mockViewport = {
   render: jest.fn(),
 };
 
+// Stand-in for cs3d's ZoomTool: drag and pinch both read the shared
+// `invert` flag (as in cs3d 5.6.8); the callbacks record what they saw.
 jest.mock('@cornerstonejs/tools', () => ({
   ZoomTool: class {
-    configuration = { invert: false };
+    configuration: Record<string, any> = { invert: false };
+    seen: boolean[] = [];
+    mouseDragCallback = () => this.seen.push(this.configuration.invert);
+    touchDragCallback = () => this.seen.push(this.configuration.invert);
   },
 }));
 jest.mock('@cornerstonejs/core', () => ({
@@ -55,11 +60,21 @@ it('keeps the point under the cursor fixed when Zoom Toward Cursor is on', () =>
   expect(position[0]).toBeCloseTo(focalPoint[0]);
 });
 
-it('ignores the Invert Zoom preference (drag-only)', () => {
-  const tool = new WheelZoomTool();
-  tool.configuration.invert = true;
+it('Invert Zoom flips mouse drag only, not pinch or wheel', () => {
+  const tool = new WheelZoomTool() as any;
+  tool.configuration.invertDrag = true;
+
+  tool.mouseDragCallback({});
+  tool.touchDragCallback({});
+  expect(tool.seen).toEqual([true, false]);
+  expect(tool.configuration.invert).toBe(false); // restored after the drag
 
   tool.mouseWheelCallback(wheel(-1));
-
   expect(mockViewport.camera.parallelScale).toBeCloseTo(100 / 1.0375);
+});
+
+it('leaves mouse drag alone when Invert Zoom is off', () => {
+  const tool = new WheelZoomTool() as any;
+  tool.mouseDragCallback({});
+  expect(tool.seen).toEqual([false]);
 });

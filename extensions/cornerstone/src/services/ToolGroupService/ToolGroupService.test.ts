@@ -103,7 +103,7 @@ it('applies Invert Zoom to Zoom in every tool group, including volume3d', () => 
   enterMode(new ToolGroupService({ services: {} } as any), { toolGroupId: 'volume3d' });
 
   const group = mockGroups.volume3d;
-  expect(group.configs.Zoom).toEqual({ invert: true });
+  expect(group.configs.Zoom).toEqual({ invertDrag: true });
   expect(group.configs.Pan).toEqual({});
 });
 

@@ -470,7 +470,7 @@ export default class ToolGroupService {
     const addTools = tools => {
       tools.forEach(({ toolName, parentTool, configuration }) => {
         if (invertZoom && (toolName === 'Zoom' || parentTool === 'Zoom')) {
-          configuration = { ...configuration, invert: true };
+          configuration = { ...configuration, invertDrag: true }; // mouse drag only (WheelZoomTool)
         }
         if (parentTool) {
           toolGroup.addToolInstance(toolName, parentTool, {

@@ -6,25 +6,37 @@ import { getZoomSpeed, getZoomTowardCursor } from '../utils/zoomSpeed';
  * Radimal: cs3d's Zoom tool with 3.10's wheel feel. Each wheel notch scales
  * by 3.75% × the Zoom Speed preference (0.5x–4x), around the image centre
  * unless "Zoom toward cursor" is on. Drag and pinch zoom are unchanged.
- * The "Invert Zoom" preference (configuration.invert) is for drag zoom only,
- * so the wheel ignores it.
+ * The "Invert Zoom" preference arrives as configuration.invertDrag and flips
+ * mouse-drag zoom only: cs3d's shared `invert` flag also drives pinch, so it
+ * is set just for the duration of a mouse drag. Wheel and pinch are unchanged.
  * Registered under the stock 'Zoom' name so bindings, toolbar and hotkeys
  * need no changes.
  */
 class WheelZoomTool extends ZoomTool {
+  constructor(toolProps = {}, defaultToolProps?) {
+    super(toolProps, defaultToolProps);
+    const drag = this.mouseDragCallback;
+    this.mouseDragCallback = evt => {
+      if (!this.configuration.invertDrag) {
+        return drag(evt);
+      }
+      const { invert } = this.configuration;
+      this.configuration.invert = !invert;
+      try {
+        return drag(evt);
+      } finally {
+        this.configuration.invert = invert;
+      }
+    };
+  }
+
   mouseWheelCallback(evt) {
     const { element, wheel, points } = evt.detail;
     const viewport = getEnabledElement(element)?.viewport as any;
     const camera = viewport?.getCamera?.();
     if (!camera?.parallelScale) {
-      // e.g. next-generation viewports: cs3d's own wheel zoom, without invert
-      const { invert } = this.configuration;
-      this.configuration.invert = false;
-      try {
-        return super.mouseWheelCallback(evt);
-      } finally {
-        this.configuration.invert = invert;
-      }
+      // e.g. next-generation viewports: cs3d's own wheel zoom
+      return super.mouseWheelCallback(evt);
     }
 
     // 3.10: 0.0375 × (zoomSpeed / 0.1); scrolling down zooms out.
