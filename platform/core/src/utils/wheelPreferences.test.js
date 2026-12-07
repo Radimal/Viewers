@@ -59,19 +59,10 @@ describe('wheelPreferences', () => {
     expect(tools2.find(t => t.toolName === 'StackScroll').configuration).toBeUndefined();
   });
 
-  it('inverts Zoom when Invert Zoom is on, wherever the wheel goes', () => {
+  it('reads the Invert Zoom preference', () => {
     expect(getZoomInversion()).toBe(false);
     localStorage.setItem('invertZoom', 'true');
-
-    const tools = makeTools();
-    applyWheelPreferences(tools, WHEEL);
-    expect(tools.find(t => t.toolName === 'Zoom').configuration).toEqual({ invert: true });
-    expect(tools.find(t => t.toolName === 'StackScroll').configuration).toBeUndefined();
-
-    localStorage.setItem('scrollWheelTool', 'Zoom');
-    const tools2 = makeTools();
-    applyWheelPreferences(tools2, WHEEL);
-    expect(tools2.find(t => t.toolName === 'Zoom').configuration).toEqual({ invert: true });
+    expect(getZoomInversion()).toBe(true);
   });
 
   it('ignores invalid stored values and missing wheelButton', () => {

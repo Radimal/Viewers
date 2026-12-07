@@ -1,7 +1,7 @@
 import { ToolGroupManager, Enums, Types } from '@cornerstonejs/tools';
 import { eventTarget } from '@cornerstonejs/core';
 
-import { Types as OhifTypes, pubSubServiceInterface } from '@ohif/core';
+import { Types as OhifTypes, pubSubServiceInterface, utils } from '@ohif/core';
 import getActiveViewportEnabledElement from '../../utils/getActiveViewportEnabledElement';
 
 const EVENTS = {
@@ -464,8 +464,14 @@ export default class ToolGroupService {
   }
 
   private _addTools(toolGroup, tools) {
+    // Radimal: the Invert Zoom preference applies to every Zoom tool in every
+    // tool group, so drag zoom has the same direction in all viewports and modes.
+    const invertZoom = utils.getZoomInversion();
     const addTools = tools => {
       tools.forEach(({ toolName, parentTool, configuration }) => {
+        if (invertZoom && (toolName === 'Zoom' || parentTool === 'Zoom')) {
+          configuration = { ...configuration, invert: true };
+        }
         if (parentTool) {
           toolGroup.addToolInstance(toolName, parentTool, {
             ...configuration,

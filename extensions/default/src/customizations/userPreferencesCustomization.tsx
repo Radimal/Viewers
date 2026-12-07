@@ -699,13 +699,7 @@ function UserPreferencesModalDefault({ hide }: { hide: () => void }) {
               } catch (e) {
                 /* storage unavailable */
               }
-              if (wheelChanged || pinnedChanged) {
-                // Wheel bindings and the toolbar layout are both built once at
-                // mode entry; reload is how a change takes effect.
-                window.location.reload();
-                return;
-              }
-
+              // Persist crosshairs before any reload below, or the change is lost.
               if (toolGroupService && state.crosshairModifier != null) {
                 const bindings = [{ mouseButton: 1, modifierKey: Number(state.crosshairModifier) }];
                 toolGroupService.setToolBindings('mpr', 'Crosshairs', bindings);
@@ -713,6 +707,13 @@ function UserPreferencesModalDefault({ hide }: { hide: () => void }) {
                   replaceExisting: true,
                 });
                 toolGroupService.persistToolBindings('mpr', 'Crosshairs', bindings);
+              }
+
+              if (wheelChanged || pinnedChanged) {
+                // Wheel bindings and the toolbar layout are both built once at
+                // mode entry; reload is how a change takes effect.
+                window.location.reload();
+                return;
               }
 
               hotkeysModule.stopRecord();

@@ -11,8 +11,9 @@
  *   inverted.
  *
  * - invertZoom: 'true' to reverse drag zoom (default: drag down zooms in).
- *   It is Zoom tool configuration, so it follows Zoom to whichever button
- *   the user binds it to. Wheel zoom ignores it (WheelZoomTool).
+ *   ToolGroupService applies it to every Zoom tool it adds, so it covers
+ *   all tool groups and follows Zoom to whichever button the user binds it
+ *   to. Wheel zoom ignores it (WheelZoomTool).
  *
  * 3.10 parity: with the wheel on Zoom, Zoom's right-drag moves to StackScroll
  * so slices stay scrollable by mouse. Saved button choices load afterwards
@@ -93,10 +94,6 @@ export function applyWheelPreferences(activeTools, wheelButton) {
 
   if (invert && wheelTool === 'StackScroll' && stackScroll) {
     stackScroll.configuration = { ...(stackScroll.configuration || {}), invert: true };
-  }
-
-  if (getZoomInversion() && zoom) {
-    zoom.configuration = { ...(zoom.configuration || {}), invert: true };
   }
 
   return activeTools;

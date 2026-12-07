@@ -8,8 +8,10 @@ const mockMakeToolGroup = (id, tools?: string[]) => ({
   hasTool(toolName) {
     return !this.tools || this.tools.has(toolName);
   },
-  addTool(toolName) {
+  configs: {} as Record<string, any>,
+  addTool(toolName, config) {
     this.tools?.add(toolName);
+    this.configs[toolName] = config;
   },
   getToolOptions(toolName) {
     // Like cs3d, a group with a real tool list has no options for a tool
@@ -47,7 +49,10 @@ jest.mock('@cornerstonejs/tools', () => ({
   },
 }));
 jest.mock('@cornerstonejs/core', () => ({ eventTarget: { addEventListener: jest.fn() } }));
-jest.mock('@ohif/core', () => ({ pubSubServiceInterface: {} }));
+jest.mock('@ohif/core', () => ({
+  pubSubServiceInterface: {},
+  utils: { getZoomInversion: () => globalThis.localStorage.getItem('invertZoom') === 'true' },
+}));
 jest.mock('../../utils/getActiveViewportEnabledElement', () => jest.fn());
 
 import ToolGroupService from './ToolGroupService';
@@ -86,9 +91,25 @@ const live = toolName => mockToolGroup.options[toolName].bindings;
 beforeEach(() => {
   localStorage.clear();
   mockToolGroup.options = {};
+  mockToolGroup.configs = {};
   Object.keys(mockGroups)
     .filter(id => id !== 'default')
     .forEach(id => delete mockGroups[id]);
+});
+
+it('applies Invert Zoom to Zoom in every tool group, including volume3d', () => {
+  localStorage.setItem('invertZoom', 'true');
+  mockGroups.volume3d = mockMakeToolGroup('volume3d');
+  enterMode(new ToolGroupService({ services: {} } as any), { toolGroupId: 'volume3d' });
+
+  const group = mockGroups.volume3d;
+  expect(group.configs.Zoom).toEqual({ invert: true });
+  expect(group.configs.Pan).toEqual({});
+});
+
+it('leaves Zoom uninverted by default', () => {
+  enterMode(new ToolGroupService({ services: {} } as any));
+  expect(mockToolGroup.configs.Zoom).toEqual({});
 });
 
 it('keeps the mode-entry wheel binding when persisted button bindings load', () => {
