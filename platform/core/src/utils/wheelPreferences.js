@@ -10,6 +10,10 @@
  *   it only applies while the wheel drives StackScroll; wheel zoom is never
  *   inverted.
  *
+ * - invertZoom: 'true' to reverse drag zoom (default: drag down zooms in).
+ *   It is Zoom tool configuration, so it follows Zoom to whichever button
+ *   the user binds it to. Wheel zoom ignores it (WheelZoomTool).
+ *
  * 3.10 parity: with the wheel on Zoom, Zoom's right-drag moves to StackScroll
  * so slices stay scrollable by mouse. Saved button choices load afterwards
  * and override this.
@@ -17,6 +21,7 @@
 
 const SCROLL_WHEEL_TOOL_KEY = 'scrollWheelTool';
 const INVERT_SCROLL_WHEEL_KEY = 'invertScrollWheel';
+const INVERT_ZOOM_KEY = 'invertZoom';
 
 const WHEEL_TOOLS = ['StackScroll', 'Zoom'];
 const RIGHT_BUTTON = 2; // cs3d MouseBindings.Secondary (stable across majors)
@@ -33,6 +38,14 @@ export function getScrollWheelTool() {
 export function getScrollWheelInversion() {
   try {
     return localStorage.getItem(INVERT_SCROLL_WHEEL_KEY) === 'true';
+  } catch (e) {
+    return false;
+  }
+}
+
+export function getZoomInversion() {
+  try {
+    return localStorage.getItem(INVERT_ZOOM_KEY) === 'true';
   } catch (e) {
     return false;
   }
@@ -80,6 +93,10 @@ export function applyWheelPreferences(activeTools, wheelButton) {
 
   if (invert && wheelTool === 'StackScroll' && stackScroll) {
     stackScroll.configuration = { ...(stackScroll.configuration || {}), invert: true };
+  }
+
+  if (getZoomInversion() && zoom) {
+    zoom.configuration = { ...(zoom.configuration || {}), invert: true };
   }
 
   return activeTools;

@@ -2,6 +2,7 @@ import {
   applyWheelPreferences,
   getScrollWheelTool,
   getScrollWheelInversion,
+  getZoomInversion,
 } from './wheelPreferences';
 
 const WHEEL = 524288; // cs3d 5 Enums.MouseBindings.Wheel
@@ -56,6 +57,21 @@ describe('wheelPreferences', () => {
     applyWheelPreferences(tools2, WHEEL);
     expect(tools2.find(t => t.toolName === 'Zoom').configuration).toBeUndefined();
     expect(tools2.find(t => t.toolName === 'StackScroll').configuration).toBeUndefined();
+  });
+
+  it('inverts Zoom when Invert Zoom is on, wherever the wheel goes', () => {
+    expect(getZoomInversion()).toBe(false);
+    localStorage.setItem('invertZoom', 'true');
+
+    const tools = makeTools();
+    applyWheelPreferences(tools, WHEEL);
+    expect(tools.find(t => t.toolName === 'Zoom').configuration).toEqual({ invert: true });
+    expect(tools.find(t => t.toolName === 'StackScroll').configuration).toBeUndefined();
+
+    localStorage.setItem('scrollWheelTool', 'Zoom');
+    const tools2 = makeTools();
+    applyWheelPreferences(tools2, WHEEL);
+    expect(tools2.find(t => t.toolName === 'Zoom').configuration).toEqual({ invert: true });
   });
 
   it('ignores invalid stored values and missing wheelButton', () => {

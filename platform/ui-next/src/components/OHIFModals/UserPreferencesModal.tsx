@@ -131,7 +131,9 @@ interface BodyProps {
 }
 function Body({ children, className }: BodyProps) {
   return (
-    <div className={cn('flex-1 overflow-y-auto', className)}>
+    // Radimal: pr-4 keeps right-edge controls (checkboxes) clear of the
+    // scrollbar, which overlays content on macOS and swallows clicks.
+    <div className={cn('flex-1 overflow-y-auto pr-4', className)}>
       <div className={cn('mt-1 mb-4 flex flex-col space-y-4', className)}>{children}</div>
     </div>
   );

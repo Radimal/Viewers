@@ -54,3 +54,12 @@ it('keeps the point under the cursor fixed when Zoom Toward Cursor is on', () =>
   expect((10 - focalPoint[0]) / parallelScale).toBeCloseTo(10 / 100);
   expect(position[0]).toBeCloseTo(focalPoint[0]);
 });
+
+it('ignores the Invert Zoom preference (drag-only)', () => {
+  const tool = new WheelZoomTool();
+  tool.configuration.invert = true;
+
+  tool.mouseWheelCallback(wheel(-1));
+
+  expect(mockViewport.camera.parallelScale).toBeCloseTo(100 / 1.0375);
+});
