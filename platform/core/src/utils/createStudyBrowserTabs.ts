@@ -73,7 +73,7 @@ export function createStudyBrowserTabs(
   // Radimal: the Recent/All tabs are scoped to the primary study's patient,
   // not everything QIDO returned. Match on normalized patientName when both
   // sides have one (token-sorted, so "Winnie ^Oliveria" and "Oliveria^Winnie"
-  // match); fall back to institution + birth date otherwise.
+  // match); fall back to institution + birth date only when a name is missing.
   const normalize = val => {
     if (val === undefined || val === null || val === '') {
       return '';
@@ -90,11 +90,11 @@ export function createStudyBrowserTabs(
     }
 
     return primaryStudies.some(p => {
-      const studyName = normalizePatientName(study.patientName);
-      const primaryName = normalizePatientName(p.patientName);
-
-      if (studyName && primaryName) {
-        return studyName === primaryName;
+      // Gate on the raw names, not the normalized ones: a placeholder name such
+      // as "^" or "*" normalizes to '' but is still a name, and must not fall
+      // through to the looser institution + birth date check.
+      if (normalize(study.patientName) && normalize(p.patientName)) {
+        return normalizePatientName(study.patientName) === normalizePatientName(p.patientName);
       }
 
       return (
