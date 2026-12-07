@@ -40,7 +40,10 @@ curl -s https://veg-view.prod-1.radimal.ai/version.json
 
 Read `.commit` from each. A rollback redeploys an older image and leaves no commit, so this is the
 only way to see one. If the live commit is behind the base branch, the next redeploy ships every
-commit in between. Ask before merging rather than reporting it as a nit.
+commit in between, and so does any task restart, since each merge moves the release-tag image. Ask
+before merging rather than reporting it as a nit. The Prod Behind Nudge workflow posts this on PRs
+into `v3.13.3.radimal`. It checks only `view.radimal.ai`, so run the `veg-view` curl by hand. It
+runs on PR events, not on a schedule, so a rollback after the PR's last push needs the curl too.
 
 ## Rendering and the main thread
 
