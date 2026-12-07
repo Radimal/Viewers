@@ -226,6 +226,7 @@ function UserPreferencesModalDefault({ hide }: { hide: () => void }) {
     // localStorage keys at tool-group init; a reload applies the change).
     scrollWheelTool: utils.getScrollWheelTool(),
     invertScrollWheel: utils.getScrollWheelInversion(),
+    invertZoom: utils.getZoomInversion(),
     // Read by the Zoom tool on every wheel event; off = 3.10's centre zoom.
     zoomTowardCursor: localStorage.getItem('zoomTowardCursor') === 'true',
     pinnedTools: getPinnedToolsPref(),
@@ -293,6 +294,7 @@ function UserPreferencesModalDefault({ hide }: { hide: () => void }) {
       // 3.10 parity: reset covers the wheel too (Save then reloads to apply).
       scrollWheelTool: 'StackScroll',
       invertScrollWheel: false,
+      invertZoom: false,
       zoomTowardCursor: false,
       annotationColor: null,
     }));
@@ -487,6 +489,16 @@ function UserPreferencesModalDefault({ hide }: { hide: () => void }) {
           </div>
           <div className="flex items-center justify-between gap-2">
             <span className="text-foreground text-base">
+              {t('InvertZoom', { defaultValue: 'Invert Zoom (drag up to zoom in)' })}
+            </span>
+            <Checkbox
+              checked={state.invertZoom}
+              onCheckedChange={value => setState(s => ({ ...s, invertZoom: !!value }))}
+              aria-label="Invert Zoom"
+            />
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-foreground text-base">
               {t('ZoomSpeed', { defaultValue: 'Zoom Speed' })}
             </span>
             <Select
@@ -669,7 +681,8 @@ function UserPreferencesModalDefault({ hide }: { hide: () => void }) {
               applyMouseToolAssignment(toolGroupService, state.mouseTools);
               const wheelChanged =
                 state.scrollWheelTool !== utils.getScrollWheelTool() ||
-                state.invertScrollWheel !== utils.getScrollWheelInversion();
+                state.invertScrollWheel !== utils.getScrollWheelInversion() ||
+                state.invertZoom !== utils.getZoomInversion();
               const pinnedChanged =
                 JSON.stringify(state.pinnedTools) !== JSON.stringify(getPinnedToolsPref());
               try {
@@ -680,18 +693,13 @@ function UserPreferencesModalDefault({ hide }: { hide: () => void }) {
                 );
                 localStorage.setItem('scrollWheelTool', state.scrollWheelTool);
                 localStorage.setItem('invertScrollWheel', String(state.invertScrollWheel));
+                localStorage.setItem('invertZoom', String(state.invertZoom));
                 localStorage.setItem('zoomTowardCursor', String(state.zoomTowardCursor));
                 localStorage.setItem(PINNED_TOOLS_KEY, JSON.stringify(state.pinnedTools));
               } catch (e) {
                 /* storage unavailable */
               }
-              if (wheelChanged || pinnedChanged) {
-                // Wheel bindings and the toolbar layout are both built once at
-                // mode entry; reload is how a change takes effect.
-                window.location.reload();
-                return;
-              }
-
+              // Persist crosshairs before any reload below, or the change is lost.
               if (toolGroupService && state.crosshairModifier != null) {
                 const bindings = [{ mouseButton: 1, modifierKey: Number(state.crosshairModifier) }];
                 toolGroupService.setToolBindings('mpr', 'Crosshairs', bindings);
@@ -699,6 +707,13 @@ function UserPreferencesModalDefault({ hide }: { hide: () => void }) {
                   replaceExisting: true,
                 });
                 toolGroupService.persistToolBindings('mpr', 'Crosshairs', bindings);
+              }
+
+              if (wheelChanged || pinnedChanged) {
+                // Wheel bindings and the toolbar layout are both built once at
+                // mode entry; reload is how a change takes effect.
+                window.location.reload();
+                return;
               }
 
               hotkeysModule.stopRecord();

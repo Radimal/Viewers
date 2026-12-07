@@ -48,6 +48,7 @@ import {
   applyWheelPreferences,
   getScrollWheelTool,
   getScrollWheelInversion,
+  getZoomInversion,
 } from './wheelPreferences';
 import { hotkeyCombo, freeHotkey } from './hotkeys/resolveHotkeyClashes';
 import * as MeasurementFilters from './measurementFilters';
@@ -121,6 +122,7 @@ const utils = {
   hotkeyCombo,
   freeHotkey,
   getScrollWheelInversion,
+  getZoomInversion,
   MeasurementFilters,
   getClosestOrientationFromIOP,
   calculateScanAxisNormal,
@@ -176,6 +178,7 @@ export {
   hotkeyCombo,
   freeHotkey,
   getScrollWheelInversion,
+  getZoomInversion,
   MeasurementFilters,
   getClosestOrientationFromIOP,
   buildButtonCommands,

@@ -18,6 +18,7 @@ export const CANARY_SETTING_KEYS = [
   'defaultToolBindings-migrated',
   'scrollWheelTool',
   'invertScrollWheel',
+  'invertZoom',
   'zoomSpeed',
   'zoomTowardCursor',
   'userLayoutPreference',
