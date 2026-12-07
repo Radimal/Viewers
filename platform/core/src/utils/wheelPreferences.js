@@ -6,10 +6,10 @@
  *   mouse wheel drives. cs3d 5's ZoomTool implements mouseWheelCallback,
  *   so this is a plain binding swap (the fork's document-level
  *   directWheelZoom handler is obsolete).
- * - invertScrollWheel: 'true' to reverse slice-scroll direction. Like 3.10,
- *   it only applies while the wheel drives StackScroll; wheel zoom is never
- *   inverted.
- *
+ * - invertScrollWheel: 'true' to reverse the wheel, whichever tool it drives:
+ *   slice-scroll direction (StackScroll) or wheel-zoom direction (Zoom,
+ *   via configuration.invertWheel in WheelZoomTool). 3.10 never inverted
+ *   wheel zoom, which left Mac natural-scrolling users with no way to flip it.
  * - invertZoom: 'true' to reverse drag zoom (default: drag down zooms in).
  *   ToolGroupService applies it to every Zoom tool it adds, so it covers
  *   all tool groups and follows Zoom to whichever button the user binds it
@@ -94,6 +94,9 @@ export function applyWheelPreferences(activeTools, wheelButton) {
 
   if (invert && wheelTool === 'StackScroll' && stackScroll) {
     stackScroll.configuration = { ...(stackScroll.configuration || {}), invert: true };
+  }
+  if (invert && wheelTool === 'Zoom' && zoom) {
+    zoom.configuration = { ...(zoom.configuration || {}), invertWheel: true };
   }
 
   return activeTools;

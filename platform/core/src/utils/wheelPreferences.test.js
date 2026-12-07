@@ -45,7 +45,7 @@ describe('wheelPreferences', () => {
     expect(zoom.bindings).toEqual([{ numTouchPoints: 2 }, { mouseButton: WHEEL }]);
   });
 
-  it('inverts StackScroll only while it owns the wheel (3.10 parity)', () => {
+  it('inverts whichever tool owns the wheel', () => {
     localStorage.setItem('invertScrollWheel', 'true');
 
     const tools = makeTools();
@@ -55,7 +55,7 @@ describe('wheelPreferences', () => {
     localStorage.setItem('scrollWheelTool', 'Zoom');
     const tools2 = makeTools();
     applyWheelPreferences(tools2, WHEEL);
-    expect(tools2.find(t => t.toolName === 'Zoom').configuration).toBeUndefined();
+    expect(tools2.find(t => t.toolName === 'Zoom').configuration).toEqual({ invertWheel: true });
     expect(tools2.find(t => t.toolName === 'StackScroll').configuration).toBeUndefined();
   });
 

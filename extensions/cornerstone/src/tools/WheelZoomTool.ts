@@ -9,6 +9,8 @@ import { getZoomSpeed, getZoomTowardCursor } from '../utils/zoomSpeed';
  * The "Invert Zoom" preference arrives as configuration.invertDrag and flips
  * mouse-drag zoom only: cs3d's shared `invert` flag also drives pinch, so it
  * is set just for the duration of a mouse drag. Wheel and pinch are unchanged.
+ * "Invert Scroll Wheel" arrives as configuration.invertWheel (set by
+ * applyWheelPreferences when the wheel drives Zoom) and flips wheel zoom.
  * Registered under the stock 'Zoom' name so bindings, toolbar and hotkeys
  * need no changes.
  */
@@ -16,18 +18,22 @@ class WheelZoomTool extends ZoomTool {
   constructor(toolProps = {}, defaultToolProps?) {
     super(toolProps, defaultToolProps);
     const drag = this.mouseDragCallback;
-    this.mouseDragCallback = evt => {
-      if (!this.configuration.invertDrag) {
-        return drag(evt);
-      }
-      const { invert } = this.configuration;
-      this.configuration.invert = !invert;
-      try {
-        return drag(evt);
-      } finally {
-        this.configuration.invert = invert;
-      }
-    };
+    this.mouseDragCallback = evt =>
+      this._flipInvert(this.configuration.invertDrag, () => drag(evt));
+  }
+
+  /** Runs fn with cs3d's shared `invert` flag flipped when `flip` is set. */
+  _flipInvert(flip, fn) {
+    if (!flip) {
+      return fn();
+    }
+    const { invert } = this.configuration;
+    this.configuration.invert = !invert;
+    try {
+      return fn();
+    } finally {
+      this.configuration.invert = invert;
+    }
   }
 
   mouseWheelCallback(evt) {
@@ -36,11 +42,11 @@ class WheelZoomTool extends ZoomTool {
     const camera = viewport?.getCamera?.();
     if (!camera?.parallelScale) {
       // e.g. next-generation viewports: cs3d's own wheel zoom
-      return super.mouseWheelCallback(evt);
+      return this._flipInvert(this.configuration.invertWheel, () => super.mouseWheelCallback(evt));
     }
 
-    // 3.10: 0.0375 × (zoomSpeed / 0.1); scrolling down zooms out.
-    const step = 0.375 * getZoomSpeed();
+    // 3.10: 0.0375 × (zoomSpeed / 0.1); scrolling down zooms out (up when inverted).
+    const step = 0.375 * getZoomSpeed() * (this.configuration.invertWheel ? -1 : 1);
     const ratio = wheel.direction > 0 ? 1 - step : 1 + step;
     const updated: Record<string, unknown> = { parallelScale: camera.parallelScale / ratio };
 
