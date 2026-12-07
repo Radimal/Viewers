@@ -104,6 +104,11 @@ export const legacyViewportOperations: IViewportOperations = {
 
   reset(viewport: CoreTypes.IViewport): void {
     const vp = viewport as CoreTypes.IStackViewport;
+    // A stack viewport whose first image hasn't loaded has nothing to reset, and
+    // cs3d's resetProperties would crash reading its window/level.
+    if (vp.getCornerstoneImage && !vp.getCornerstoneImage()) {
+      return;
+    }
     vp.resetProperties?.();
     // cs3d bug: initialTransferFunctionNodes are snapshotted BEFORE the
     // MONOCHROME1 invert is applied at first display, and resetProperties
