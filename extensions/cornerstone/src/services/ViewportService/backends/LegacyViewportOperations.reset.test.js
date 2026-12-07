@@ -29,3 +29,28 @@ describe('legacy reset MONOCHROME1 LUT repair', () => {
     expect(vp.resetCamera).toHaveBeenCalled();
   });
 });
+
+describe('legacy reset before the first image loads', () => {
+  it('does nothing instead of crashing on a stack viewport with no image yet', () => {
+    const vp = {
+      getCornerstoneImage: () => undefined,
+      resetProperties: jest.fn(),
+      resetCamera: jest.fn(),
+    };
+    legacyViewportOperations.reset(vp);
+    expect(vp.resetProperties).not.toHaveBeenCalled();
+    expect(vp.resetCamera).not.toHaveBeenCalled();
+  });
+
+  it('resets once the image is there', () => {
+    const vp = {
+      getCornerstoneImage: () => ({}),
+      resetProperties: jest.fn(),
+      resetCamera: jest.fn(),
+      getProperties: () => ({ invert: false }),
+    };
+    legacyViewportOperations.reset(vp);
+    expect(vp.resetProperties).toHaveBeenCalled();
+    expect(vp.resetCamera).toHaveBeenCalled();
+  });
+});

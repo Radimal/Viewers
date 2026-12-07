@@ -951,7 +951,10 @@ const commandsModule = ({
       const { activeViewportId, viewports, isHangingProtocolLayout } =
         viewportGridService.getState();
 
-      const { displaySetInstanceUIDs } = viewports.get(activeViewportId);
+      const displaySetInstanceUIDs = viewports.get(activeViewportId)?.displaySetInstanceUIDs;
+      if (!displaySetInstanceUIDs) {
+        return;
+      }
 
       // Radimal: navigation is bounded to the current study — the browser
       // may hold the whole patient's history, but next/previous series must
