@@ -68,6 +68,22 @@ describe('applyCanarySettings', () => {
 });
 
 describe('importCanarySettings', () => {
+  it('resolves instead of throwing when the browser blocks localStorage', async () => {
+    const original = Object.getOwnPropertyDescriptor(window, 'localStorage');
+    Object.defineProperty(window, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new DOMException('Access is denied for this document.', 'SecurityError');
+      },
+    });
+    try {
+      const location = { host: 'view.radimal.ai', hash: '', pathname: '/', search: '' };
+      await expect(importCanarySettings({ location })).resolves.toEqual([]);
+    } finally {
+      Object.defineProperty(window, 'localStorage', original);
+    }
+  });
+
   it('does nothing on hosts without a canary (Ethos, staging)', async () => {
     const storage = memoryStorage();
     for (const host of ['ethos-view.radimal.ai', 'viewer.stage-1.radimal.ai']) {

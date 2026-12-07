@@ -118,7 +118,7 @@ const migrateLegacyHotkeys = () =>
  */
 export default function importCanarySettings({
   location = window.location,
-  storage = window.localStorage,
+  storage = undefined,
   timeoutMs = 2500,
 } = {}) {
   const source = CANARY_SOURCE_BY_HOST[location.host];
@@ -128,6 +128,11 @@ export default function importCanarySettings({
 
   let state;
   try {
+    // Read window.localStorage here, not as a parameter default: a browser that
+    // blocks site storage throws on the read itself, and a throw before this
+    // function returns its promise skips the caller's .catch, so the app never
+    // renders (blank viewer, RADIMAL-VIEWER-1N).
+    storage ??= window.localStorage;
     state = readJson(storage, STATE_KEY);
   } catch (e) {
     return Promise.resolve([]);
