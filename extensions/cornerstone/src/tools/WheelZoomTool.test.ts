@@ -78,3 +78,14 @@ it('leaves mouse drag alone when Invert Zoom is off', () => {
   tool.mouseDragCallback({});
   expect(tool.seen).toEqual([false]);
 });
+
+it('Invert Scroll Wheel flips wheel zoom (wheel on Zoom)', () => {
+  const tool = new WheelZoomTool() as any;
+  tool.configuration.invertWheel = true;
+
+  tool.mouseWheelCallback(wheel(-1)); // scroll up: now zooms out
+  expect(mockViewport.camera.parallelScale).toBeCloseTo(100 / (1 - 0.0375));
+
+  tool.mouseDragCallback({});
+  expect(tool.seen).toEqual([false]); // drag not affected
+});
