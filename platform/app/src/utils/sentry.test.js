@@ -50,6 +50,25 @@ describe('sentry init', () => {
     expect(beforeSend({}, { originalException: new Error('boom') }).fingerprint).toBeUndefined();
   });
 
+  it('tags events with how many viewer windows are open', () => {
+    const { beforeSend } = loadWithCommit('abc123');
+    localStorage.setItem(
+      'windowData',
+      JSON.stringify([{ id: 'viewerWindow' }, { id: 'viewerWindow-1' }, { id: 'x', closed: true }])
+    );
+    expect(beforeSend({}, { originalException: new Error('boom') }).tags).toEqual({
+      openViewerWindows: 2,
+    });
+    // A tag the event already carries wins.
+    expect(
+      beforeSend({ tags: { openViewerWindows: 3 } }, { originalException: new Error('boom') }).tags
+    ).toEqual({ openViewerWindows: 3 });
+
+    localStorage.setItem('windowData', 'not json');
+    expect(beforeSend({}, { originalException: new Error('boom') }).tags).toBeUndefined();
+    localStorage.clear();
+  });
+
   it("tags events with the machine's RAM when the browser reports it", () => {
     Object.defineProperty(navigator, 'deviceMemory', { value: 4, configurable: true });
     loadWithCommit('abc123');

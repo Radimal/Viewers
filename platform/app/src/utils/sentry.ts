@@ -11,6 +11,16 @@ const commit = process.env.COMMIT_HASH;
 // worker's "Unserializable return value" often follow, but can also have other causes.
 const OUT_OF_MEMORY = /Array buffer allocation failed|out of memory/i;
 
+/** Family viewer windows open, from the bookkeeping Duplicate Window keeps in localStorage. */
+function countOpenViewerWindows(): number | undefined {
+  try {
+    const windows = JSON.parse(localStorage.getItem('windowData') || '[]');
+    return Array.isArray(windows) ? windows.filter(win => win && !win.closed).length : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 Sentry.init({
   dsn: SENTRY_DSN,
   release: normalizeCommit(commit),
@@ -31,6 +41,12 @@ Sentry.init({
     const message = (hint.originalException as Error | undefined)?.message ?? '';
     if (OUT_OF_MEMORY.test(message)) {
       event.fingerprint = ['out-of-memory'];
+    }
+    // Viewer windows opened from one another share a browser process and its memory limit, so
+    // this shows whether out-of-memory crashes come from multi-window sessions.
+    const openViewerWindows = countOpenViewerWindows();
+    if (openViewerWindows !== undefined) {
+      event.tags = { openViewerWindows, ...event.tags };
     }
     return event;
   },

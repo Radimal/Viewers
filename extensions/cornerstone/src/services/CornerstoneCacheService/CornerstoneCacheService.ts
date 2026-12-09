@@ -4,6 +4,7 @@ import { cache as cs3DCache, Enums, volumeLoader } from '@cornerstonejs/core';
 import getCornerstoneViewportType from '../../utils/getCornerstoneViewportType';
 import { StackViewportData, VolumeViewportData } from '../../types/CornerstoneCacheService';
 import { VOLUME_LOADER_SCHEME } from '../../constants';
+import { restoreFullImageCacheForVolumes } from '../../utils/imageCacheLimit';
 
 class CornerstoneCacheService {
   static REGISTRATION = {
@@ -342,6 +343,8 @@ class CornerstoneCacheService {
       if (!isParametricMap && !isSegOrRtstruct && (!volumeImageIds || !volume)) {
         volumeImageIds = this._getCornerstoneVolumeImageIds(displaySet, dataSource);
 
+        // Before any slice loads, so MPR keeps every slice it kept with cornerstone's 3 GB default.
+        restoreFullImageCacheForVolumes();
         volume = await volumeLoader.createAndCacheVolume(volumeId, {
           imageIds: volumeImageIds,
         });
