@@ -34,3 +34,12 @@ it('returns -1 with no slices or no orientation', () => {
   expect(nearestSliceIndex([], [0, 0, 0])).toBe(-1);
   expect(nearestSliceIndex(['noiop:1'], [0, 0, 0])).toBe(-1);
 });
+
+it('keeps the same b-value or phase when several images share a position', () => {
+  // Two images per position (e.g. b=0 then b=1000), interleaved.
+  const ids = ['0', '0', '3', '3', '6', '6'];
+  expect(nearestSliceIndex(ids, [0, 0, 3], 3)).toBe(3); // already there: stay put
+  expect(nearestSliceIndex(ids, [0, 0, 3], 0)).toBe(2); // came from b=0: the b=0 image
+  expect(nearestSliceIndex(ids, [0, 0, 3], 1)).toBe(3); // came from b=1000: the b=1000 image
+  expect(nearestSliceIndex(ids, [0, 0, 6], 3)).toBe(5); // came from b=1000: the b=1000 image
+});

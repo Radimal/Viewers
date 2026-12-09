@@ -51,26 +51,57 @@ function slicePositions(imageIds: string[]): SlicePositions | null {
   return slicePositionCache.get(imageIds);
 }
 
-/** Image index of the acquired slice nearest `point` (binary search), or -1. */
-export function nearestSliceIndex(imageIds: string[], point): number {
-  const slices = imageIds.length ? slicePositions(imageIds) : null;
-  if (!slices) {
-    return -1;
-  }
-  const target = dot(point, slices.normal);
-  const { along } = slices;
+const SAME_POSITION_MM = 0.01;
+
+/** Sorted-array position of the slice nearest `along` (binary search). */
+function nearestSorted(sorted: number[], along: number): number {
   let lo = 0;
-  let hi = along.length - 1;
+  let hi = sorted.length - 1;
   while (lo < hi) {
     const mid = (lo + hi) >> 1;
-    if (along[mid] < target) {
+    if (sorted[mid] < along) {
       lo = mid + 1;
     } else {
       hi = mid;
     }
   }
-  const best = lo > 0 && target - along[lo - 1] < along[lo] - target ? lo - 1 : lo;
-  return slices.index[best];
+  return lo > 0 && along - sorted[lo - 1] < sorted[lo] - along ? lo - 1 : lo;
+}
+
+/** Image indices (ascending) of every image at the same position as sorted entry `k`. */
+function samePosition({ along, index }: SlicePositions, k: number): number[] {
+  let first = k;
+  let last = k;
+  while (first > 0 && along[k] - along[first - 1] < SAME_POSITION_MM) {
+    first--;
+  }
+  while (last < along.length - 1 && along[last + 1] - along[k] < SAME_POSITION_MM) {
+    last++;
+  }
+  return index.slice(first, last + 1).sort((x, y) => x - y);
+}
+
+/**
+ * Image index of the acquired slice nearest `point`, or -1. When several images share a position
+ * (DWI b-values, phases), stay on `currentIndex` if it is there, else take the image with the
+ * same place in its group as the current one, so a remote scroll never switches b-value or phase.
+ */
+export function nearestSliceIndex(imageIds: string[], point, currentIndex = -1): number {
+  const slices = imageIds.length ? slicePositions(imageIds) : null;
+  if (!slices) {
+    return -1;
+  }
+  const group = samePosition(slices, nearestSorted(slices.along, dot(point, slices.normal)));
+  if (group.length === 1 || group.includes(currentIndex)) {
+    return group.length === 1 ? group[0] : currentIndex;
+  }
+  const current = currentIndex >= 0 ? ipp(imageIds[currentIndex]) : null;
+  const rank = current
+    ? samePosition(slices, nearestSorted(slices.along, dot(current, slices.normal))).indexOf(
+        currentIndex
+      )
+    : -1;
+  return group[Math.min(Math.max(rank, 0), group.length - 1)];
 }
 
 /** Focal point and plane normal; a native PlanarViewport has no getCamera, only a view reference. */
@@ -94,7 +125,7 @@ function moveViewportTo(viewport, point, normal): boolean {
   // Snap to a real acquired slice only when viewing in the acquisition plane. A reformat (a
   // sagittal of an axial scan) has no acquired slices along its normal: go to the point itself.
   if (slices && Math.abs(dot(slices.normal, normal)) > 0.99) {
-    const index = nearestSliceIndex(imageIds, point);
+    const index = nearestSliceIndex(imageIds, point, viewport.getCurrentImageIdIndex?.() ?? -1);
     if (viewport.type === STACK) {
       if (viewport.getCurrentImageIdIndex() !== index) {
         utilities.jumpToSlice(viewport.element, { imageIndex: index });
@@ -123,7 +154,16 @@ function moveViewportTo(viewport, point, normal): boolean {
   return true;
 }
 
+/**
+ * The viewport element for input on `node`. Anywhere in a viewport's pane counts: the slice
+ * scrollbars are siblings of the cornerstone element, not inside it.
+ */
 function viewportElementOf(node) {
+  const pane = node?.closest?.('.viewport-wrapper');
+  const element = pane?.querySelector('.cornerstone-viewport-element');
+  if (element) {
+    return element;
+  }
   for (let el = node; el && el !== document; el = el.parentElement) {
     try {
       if (getEnabledElement(el)) {
