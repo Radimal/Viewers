@@ -2,6 +2,7 @@ import { utils } from '@ohif/core';
 import i18n from '@ohif/i18n';
 import { hasCase } from '../utils/radimalCaseStatus';
 import { isCPURenderedViewport } from '../utils/layerConfigurationUtils';
+import { bySeries, compareAcquisitionTime } from '../utils/acquisitionTimeSort';
 const { formatDate } = utils;
 
 // Hide View Report for studies known to have no reporter case. Unknown status
@@ -68,13 +69,13 @@ export default {
         if (instanceA !== instanceB) {
           return instanceA - instanceB;
         }
-        const seriesNumberA = parseInt(a?.SeriesNumber) || 0;
-        const seriesNumberB = parseInt(b?.SeriesNumber) || 0;
-        if (seriesNumberA !== seriesNumberB) {
-          return seriesNumberA - seriesNumberB;
-        }
-        return String(a?.SeriesInstanceUID ?? '').localeCompare(String(b?.SeriesInstanceUID ?? ''));
+        return bySeries(a, b);
       },
+    },
+    {
+      // Radimal: the order the images were taken in. Images with no recorded time go last.
+      label: i18n.t('StudyBrowser:Acquisition Time'),
+      sortFunction: compareAcquisitionTime,
     },
     {
       label: i18n.t('StudyBrowser:Series Number'),

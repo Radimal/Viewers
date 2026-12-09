@@ -487,6 +487,14 @@ export default class DisplaySetService extends PubSubService {
     if (direction === 'descending') {
       this.activeDisplaySets.reverse();
     }
+    // Radimal: a sort function may name display sets that stay last in either direction
+    // (e.g. no acquisition time), which the reversal above would otherwise bring to the front.
+    const keepLast = (sortFn as { keepLast?: (displaySet: DisplaySet) => boolean }).keepLast;
+    if (keepLast) {
+      const rest = this.activeDisplaySets.filter(ds => !keepLast(ds));
+      const last = this.activeDisplaySets.filter(ds => keepLast(ds));
+      this.activeDisplaySets.splice(0, this.activeDisplaySets.length, ...rest, ...last);
+    }
     if (!suppressEvent) {
       this._broadcastEvent(EVENTS.DISPLAY_SETS_CHANGED, this.activeDisplaySets);
     }
