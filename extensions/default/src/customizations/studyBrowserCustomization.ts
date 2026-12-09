@@ -16,6 +16,39 @@ const whenStudyHasReport = ({ StudyInstanceUID, displaySetInstanceUID, servicesM
   return hasCase(studyUID) !== false;
 };
 
+// Stable tie-break shared by the sorts below (vet series routinely share InstanceNumber 1).
+const bySeries = (a, b) => {
+  const seriesNumberA = parseInt(a?.SeriesNumber) || 0;
+  const seriesNumberB = parseInt(b?.SeriesNumber) || 0;
+  if (seriesNumberA !== seriesNumberB) {
+    return seriesNumberA - seriesNumberB;
+  }
+  return String(a?.SeriesInstanceUID ?? '').localeCompare(String(b?.SeriesInstanceUID ?? ''));
+};
+
+/**
+ * When a display set's first image was taken, as a sortable number (YYYYMMDDHHMMSS.ffffff), from
+ * the acquisition, then content, then series date/time. Infinity when none is recorded.
+ */
+export function acquiredAt(displaySet): number {
+  const image = displaySet?.instances?.[0] ?? displaySet?.images?.[0] ?? displaySet?.instance;
+  const pairs = [
+    [image?.AcquisitionDate, image?.AcquisitionTime],
+    [image?.ContentDate, image?.ContentTime],
+    [displaySet?.SeriesDate ?? image?.SeriesDate, displaySet?.SeriesTime ?? image?.SeriesTime],
+  ];
+  const dateTime = image?.AcquisitionDateTime
+    ? String(image.AcquisitionDateTime)
+    : pairs.filter(([date, time]) => date && time).map(([date, time]) => `${date}${time}`)[0];
+  if (!dateTime) {
+    return Infinity;
+  }
+  // Drop separators (some writers use 2026-11-18 / 17:30:00), keep any fraction, pad HHMMSS.
+  const [whole, fraction = ''] = dateTime.replace(/[^0-9.]/g, '').split('.');
+  const value = Number(`${whole.slice(0, 14).padEnd(14, '0')}.${fraction || '0'}`);
+  return Number.isFinite(value) ? value : Infinity;
+}
+
 export default {
   // Radimal: View Report opens the reporter consultation PDF. This entry
   // also activates the study-row ⋯ menu (invisible upstream while empty).
@@ -68,12 +101,19 @@ export default {
         if (instanceA !== instanceB) {
           return instanceA - instanceB;
         }
-        const seriesNumberA = parseInt(a?.SeriesNumber) || 0;
-        const seriesNumberB = parseInt(b?.SeriesNumber) || 0;
-        if (seriesNumberA !== seriesNumberB) {
-          return seriesNumberA - seriesNumberB;
+        return bySeries(a, b);
+      },
+    },
+    {
+      // Radimal: the order the images were taken in. Images with no recorded time go last.
+      label: i18n.t('StudyBrowser:Acquisition Time'),
+      sortFunction: (a, b) => {
+        const timeA = acquiredAt(a);
+        const timeB = acquiredAt(b);
+        if (timeA !== timeB) {
+          return timeA === Infinity ? 1 : timeB === Infinity ? -1 : timeA - timeB;
         }
-        return String(a?.SeriesInstanceUID ?? '').localeCompare(String(b?.SeriesInstanceUID ?? ''));
+        return bySeries(a, b);
       },
     },
     {
