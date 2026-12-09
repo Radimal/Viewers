@@ -1,0 +1,107 @@
+name: Prod Behind Nudge
+
+# A heads-up comment when production isn't running the head of the base branch, most often because
+# prod was rolled back (radimal-terraform "Rollback Ohif") and the bad commit is still on the
+# branch, or because a merge was never redeployed. Each merge moves the release-tag image, so the
+# next Redeploy Ohif or any OHIF task restart ships everything between the live commit and the
+# branch head, and a rolled-back change ships again unless it was reverted.
+#
+# Built like radimal-vet's deploy-window-nudge.yml: a nudge, not a gate. The job never fails, and
+# there is one comment, found by a hidden marker and our bot as author, updated in place and deleted
+# once prod runs the branch head again. It runs on PR events only, so a rollback made after a PR's
+# last push shows up on that PR's next push. Draft PRs are skipped. On fork PRs the token is
+# read-only, so the comment step quietly does nothing.
+
+on:
+  pull_request:
+    # Only the branch prod runs. Each v3.13.* branch builds its own image tag, so a nudge on any
+    # other base would compare prod with a branch no redeploy ships.
+    branches: [v3.13.3.radimal]
+    types: [opened, reopened, ready_for_review, synchronize]
+
+concurrency:
+  group: prod-behind-nudge-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+env:
+  # version.json comes from the ECS image, so it changes on Redeploy Ohif or a task restart. A merge
+  # already S3-syncs the unhashed shared assets (sw.js, assets/*) to prod; the app code follows later.
+  # Checks view.radimal.ai only; veg-view.prod-1 and ethos-view are redeployed separately and can
+  # differ.
+  LIVE_URL: https://view.radimal.ai/version.json
+  SHIPS_WITH: The next **Redeploy Ohif**, or any OHIF task restart,
+  # Nothing redeploys on a merge, so behind is the usual state after one; the grace only keeps the
+  # comment off a PR pushed while someone is running Redeploy Ohif.
+  GRACE_MINUTES: "30"
+
+jobs:
+  nudge:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+
+    steps:
+      - uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          # Full history: the script needs the live commit and everything between it and the base branch.
+          fetch-depth: 0
+          # Commits and trees only: the script reads history, never file contents.
+          filter: blob:none
+          persist-credentials: false
+
+      - name: Compare prod with the base branch
+        id: prod
+        continue-on-error: true
+        env:
+          BASE_REF: origin/${{ github.event.pull_request.base.ref }}
+          BODY_FILE: ${{ runner.temp }}/prod-behind-nudge-comment.md
+        run: .github/scripts/prod-behind-nudge.sh
+
+      - name: Create, update or delete the nudge comment
+        # skip = live commit unknown or a deploy may be in flight: leave any comment as it is.
+        if: steps.prod.outputs.state == 'current' || steps.prod.outputs.state == 'behind' || steps.prod.outputs.state == 'offbranch'
+        continue-on-error: true
+        uses: actions/github-script@v7
+        env:
+          STATE: ${{ steps.prod.outputs.state }}
+          BODY_FILE: ${{ steps.prod.outputs.body_file }}
+        with:
+          script: |
+            const fs = require("fs");
+            const marker = "<!-- prod-behind-nudge -->";
+            const { owner, repo } = context.repo;
+            const issue_number = context.payload.pull_request.number;
+
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner,
+              repo,
+              issue_number,
+              per_page: 100,
+            });
+            const mine = comments.filter(
+              (c) => c.user && c.user.login === "github-actions[bot]" && c.body && c.body.trimStart().startsWith(marker)
+            );
+
+            if (process.env.STATE === "current") {
+              for (const c of mine) {
+                await github.rest.issues.deleteComment({ owner, repo, comment_id: c.id });
+              }
+              return;
+            }
+
+            const body = fs.readFileSync(process.env.BODY_FILE, "utf8").trim();
+            const existing = mine[0];
+            if (existing) {
+              if (existing.body.trim() !== body) {
+                await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+              }
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
+            }
