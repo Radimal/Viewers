@@ -4,6 +4,7 @@ import { cache as cs3DCache, Enums, volumeLoader } from '@cornerstonejs/core';
 import getCornerstoneViewportType from '../../utils/getCornerstoneViewportType';
 import { StackViewportData, VolumeViewportData } from '../../types/CornerstoneCacheService';
 import { VOLUME_LOADER_SCHEME } from '../../constants';
+import { fitImageCacheToVolumes } from '../../utils/fitImageCacheToVolumes';
 
 class CornerstoneCacheService {
   static REGISTRATION = {
@@ -345,6 +346,8 @@ class CornerstoneCacheService {
         volume = await volumeLoader.createAndCacheVolume(volumeId, {
           imageIds: volumeImageIds,
         });
+        // Before any slice loads, so a volume larger than the cache limit keeps every slice.
+        fitImageCacheToVolumes();
 
         this.volumeImageIds.set(displaySet.displaySetInstanceUID, volumeImageIds);
 

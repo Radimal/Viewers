@@ -51,6 +51,7 @@ import { imageRetrieveMetadataProvider } from '@cornerstonejs/core/utilities';
 import { initializeWebWorkerProgressHandler } from './utils/initWebWorkerProgressHandler';
 import getHangingProtocolModule from './getHangingProtocolModule';
 import { protocolNeedsVolumeRendering } from './utils/protocolNeedsVolumeRendering';
+import { DEFAULT_IMAGE_CACHE_BYTES } from './utils/fitImageCacheToVolumes';
 
 const { registerColormap } = csUtilities.colormap;
 
@@ -176,11 +177,9 @@ export default async function init({
   // per-session; when the param is absent, appConfig.genericViewports.enabled wins.
   setNextViewportsEnabled(resolveNextViewportsEnabled(genericViewportsConfig.enabled));
 
-  // For debugging large datasets, otherwise prefer the defaults
-  const { maxCacheSize } = appConfig;
-  if (maxCacheSize) {
-    cornerstone.cache.setMaxCacheSize(maxCacheSize);
-  }
+  // Radimal: start at 2 GB, not cornerstone's 3 GB; fitImageCacheToVolumes raises it for large
+  // volumes. appConfig.maxCacheSize still overrides.
+  cornerstone.cache.setMaxCacheSize(appConfig.maxCacheSize || DEFAULT_IMAGE_CACHE_BYTES);
 
   initCornerstoneTools();
 
