@@ -31,9 +31,12 @@ permissions:
 env:
   # version.json comes from the ECS image, so it changes on Redeploy Ohif or a task restart. A merge
   # already S3-syncs the unhashed shared assets (sw.js, assets/*) to prod; the app code follows later.
-  # Checks view.radimal.ai only; veg-view.prod-1 is redeployed separately and can differ.
+  # Checks view.radimal.ai only; veg-view.prod-1 and ethos-view are redeployed separately and can
+  # differ.
   LIVE_URL: https://view.radimal.ai/version.json
   SHIPS_WITH: The next **Redeploy Ohif**, or any OHIF task restart,
+  # Nothing redeploys on a merge, so behind is the usual state after one; the grace only keeps the
+  # comment off a PR pushed while someone is running Redeploy Ohif.
   GRACE_MINUTES: "30"
 
 jobs:
@@ -49,6 +52,8 @@ jobs:
         with:
           # Full history: the script needs the live commit and everything between it and the base branch.
           fetch-depth: 0
+          # Commits and trees only: the script reads history, never file contents.
+          filter: blob:none
           persist-credentials: false
 
       - name: Compare prod with the base branch

@@ -32,6 +32,8 @@ base_name=${BASE_REF#origin/}
 
 finish() {
   echo "state=$1${2:+ $2}"
+  # The run summary shows why there is no comment: a skip leaves any earlier comment as it was.
+  if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then echo "Prod behind nudge: \`state=$1\`${2:+ $2}" >> "$GITHUB_STEP_SUMMARY"; fi
   if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
     echo "state=$1" >> "$GITHUB_OUTPUT"
     if [[ $1 == behind || $1 == offbranch ]]; then echo "body_file=$BODY_FILE" >> "$GITHUB_OUTPUT"; fi
@@ -42,12 +44,15 @@ footer="<sub>This comment updates in place and goes away once prod runs the head
 
 live="${LIVE_OVERRIDE:-}"
 if [[ -z $live ]]; then
-  live=$(curl -sS --fail -m 15 "${LIVE_URL:?LIVE_URL or LIVE_OVERRIDE is required}" \
+  url=${LIVE_URL:?LIVE_URL or LIVE_OVERRIDE is required}
+  # A fresh query string gets past an edge cache (vet's build-id.json is cached for 5 minutes).
+  [[ $url == *\?* ]] && url+="&t=$(date +%s)" || url+="?t=$(date +%s)"
+  live=$(curl -sS --fail -m 15 "$url" \
     | jq -r '.commit // (.buildId // "" | split("-")[0])' 2>/dev/null)
 fi
 if [[ ! $live =~ ^[0-9a-f]{7,40}$ ]]; then
   echo "::warning::prod-behind nudge skipped: no commit from ${LIVE_URL:-LIVE_OVERRIDE}"
-  finish skip
+  finish skip "(no commit from ${LIVE_URL:-LIVE_OVERRIDE})"
 fi
 base_full=$(git rev-parse -q --verify "$BASE_REF^{commit}") || finish skip "(no $BASE_REF)"
 # A live commit this clone doesn't have was deployed from something we never fetched: off-branch.
@@ -80,7 +85,7 @@ BODY
     if (( count > 30 )); then echo "- …and $((count - 30)) newer"; fi
     cat <<BODY
 
-If prod was **rolled back on purpose**, revert the bad commit on \`$base_name\` first, or it ships again. If a deploy failed or is still running, check that first.
+If prod was **rolled back on purpose**, revert the bad commit on \`$base_name\` first, or it ships again. If a deploy failed, is still running or was never run, check that first.
 
 $footer
 BODY
