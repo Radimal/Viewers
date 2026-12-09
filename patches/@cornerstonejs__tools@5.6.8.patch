@@ -81,24 +81,28 @@ index d32fa9e748526b0d57819b48139b4d6b69f11957..2c3693db16071f8d7c9d8d2b9b2925c5
      _reset() {
          window.cancelAnimationFrame(this._animationFrameHandle);
 diff --git a/dist/esm/synchronizers/callbacks/imageSliceSyncCallback.js b/dist/esm/synchronizers/callbacks/imageSliceSyncCallback.js
-index bd98c602e8301c02d8c632459a2f863f524a04fe..ec6125c80856a33b210256a1fe0d8429152d9062 100644
+index bd98c602e8301c02d8c632459a2f863f524a04fe..eed395055c771b7f6ea5a4a523f2bdce1de84eda 100644
 --- a/dist/esm/synchronizers/callbacks/imageSliceSyncCallback.js
 +++ b/dist/esm/synchronizers/callbacks/imageSliceSyncCallback.js
-@@ -49,6 +49,14 @@ export default async function imageSliceSyncCallback(synchronizerInstance, sourc
-         }
+@@ -50,6 +50,18 @@ export default async function imageSliceSyncCallback(synchronizerInstance, sourc
      }
      const targetImagePositionPatientWithRegistrationMatrix = vec3.transformMat4(vec3.create(), sourceImagePositionPatient, registrationMatrixMat4);
+     const closestImageIdIndex2 = _getClosestImageIdIndex(targetImagePositionPatientWithRegistrationMatrix, targetImageIds);
 +    // Radimal patch: a volume's slice index runs along the view direction, its image ids along
 +    // the scan normal. The stock `length - index - 1` flip is only right when those point opposite
 +    // ways (head-first supine); for other patient positions the linked axial scrolled backwards.
-+    // Move the volume to the source slice's position instead, which needs no index mapping.
++    // Jump to the closest target slice's own position instead: no index mapping, always a real
++    // acquired slice (never a blend between two), and never past the volume's ends.
 +    if (isVolumeSliceViewport(tViewport) && tViewport.jumpToWorld) {
-+        tViewport.jumpToWorld(targetImagePositionPatientWithRegistrationMatrix);
++        if (closestImageIdIndex2.index !== -1) {
++            const { imagePositionPatient } = metaData.get('imagePlaneModule', targetImageIds[closestImageIdIndex2.index]);
++            tViewport.jumpToWorld(imagePositionPatient);
++        }
 +        return;
 +    }
-     const closestImageIdIndex2 = _getClosestImageIdIndex(targetImagePositionPatientWithRegistrationMatrix, targetImageIds);
      let imageIndexToSet = closestImageIdIndex2.index;
      if (isVolumeSliceViewport(tViewport)) {
+         imageIndexToSet = targetImageIds.length - closestImageIdIndex2.index - 1;
 diff --git a/dist/esm/synchronizers/synchronizers/createImageSliceSynchronizer.js b/dist/esm/synchronizers/synchronizers/createImageSliceSynchronizer.js
 index e1b1318053a819ef261f21ab63329c01e40b271a..7a7fe48d3b149f080384681ee698258287cb2e42 100644
 --- a/dist/esm/synchronizers/synchronizers/createImageSliceSynchronizer.js
