@@ -1,18 +1,36 @@
 jest.mock('@cornerstonejs/core', () => ({
-  Enums: { Events: {}, ViewportType: { STACK: 'stack' } },
-  metaData: { get: (_type, id) => ({ imagePositionPatient: [5, 5, Number(id)] }) },
+  Enums: {
+    Events: {},
+    ViewportType: { STACK: 'stack', ORTHOGRAPHIC: 'orthographic', PLANAR_NEXT: 'planarNext' },
+  },
+  metaData: {
+    // imageId "z" is an axial slice at height z; "noiop:*" has no orientation.
+    get: (_type, id) =>
+      id.startsWith('noiop')
+        ? { imagePositionPatient: [0, 0, 0] }
+        : { imagePositionPatient: [5, 5, Number(id)], imageOrientationPatient: [1, 0, 0, 0, 1, 0] },
+  },
   utilities: {},
   getEnabledElement: () => null,
 }));
 jest.mock('./autoImageSliceSync', () => ({}));
 
-import { closestSliceIndex } from './crossWindowSliceSync';
+import { nearestSliceIndex } from './crossWindowSliceSync';
 
-it('finds the slice nearest a point along the plane normal, either scan direction', () => {
+it('finds the acquired slice nearest a point along the scan normal', () => {
   const ids = ['0', '3', '6', '9'];
   // In-plane offset (x, y) doesn't matter, only the distance along the normal.
-  expect(closestSliceIndex(ids, [100, -40, 4], [0, 0, 1])).toBe(1);
-  expect(closestSliceIndex(ids, [0, 0, 4], [0, 0, -1])).toBe(1);
-  expect(closestSliceIndex(ids, [0, 0, 50], [0, 0, 1])).toBe(3); // past the end: last slice
-  expect(closestSliceIndex([], [0, 0, 0], [0, 0, 1])).toBe(-1);
+  expect(nearestSliceIndex(ids, [100, -40, 4])).toBe(1);
+  expect(nearestSliceIndex(ids, [0, 0, 4.6])).toBe(2);
+  expect(nearestSliceIndex(ids, [0, 0, 50])).toBe(3); // past the end: last slice
+  expect(nearestSliceIndex(ids, [0, 0, -50])).toBe(0); // before the start: first slice
+});
+
+it('returns the image index when the series is stored in reverse order', () => {
+  expect(nearestSliceIndex(['9', '6', '3', '0'], [0, 0, 2])).toBe(2);
+});
+
+it('returns -1 with no slices or no orientation', () => {
+  expect(nearestSliceIndex([], [0, 0, 0])).toBe(-1);
+  expect(nearestSliceIndex(['noiop:1'], [0, 0, 0])).toBe(-1);
 });
