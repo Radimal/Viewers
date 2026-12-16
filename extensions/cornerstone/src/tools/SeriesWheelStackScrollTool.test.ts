@@ -1,4 +1,10 @@
-const mockViewport = { id: 'vp-right', slices: 1, getNumberOfSlices() { return this.slices; } };
+const mockViewport = {
+  id: 'vp-right',
+  slices: 1,
+  getImageIds() {
+    return Array.from({ length: this.slices }, (_, i) => `img${i}`);
+  },
+};
 
 jest.mock('@cornerstonejs/tools', () => ({
   StackScrollTool: class {
@@ -44,15 +50,28 @@ it('flips direction with Invert Scroll Wheel', () => {
   expect(runCommand.mock.calls[0][1].direction).toBe(-1);
 });
 
-it('moves one series per flick, then again after the cooldown', () => {
+it('moves one series per gesture, however long its momentum lasts', () => {
   const tool = new SeriesWheelStackScrollTool();
-  tool.mouseWheelCallback(wheel(1));
-  tool.mouseWheelCallback(wheel(1));
+  // 1.5 s trackpad swipe: an event every 50 ms
+  for (let i = 0; i < 30; i++) {
+    tool.mouseWheelCallback(wheel(1));
+    jest.advanceTimersByTime(50);
+  }
   expect(runCommand).toHaveBeenCalledTimes(1);
 
   jest.advanceTimersByTime(300);
   tool.mouseWheelCallback(wheel(1));
   expect(runCommand).toHaveBeenCalledTimes(2);
+});
+
+it('scrolls normally while a stack is still binding (no image ids yet)', () => {
+  mockViewport.slices = 0;
+  const tool = new SeriesWheelStackScrollTool();
+
+  tool.mouseWheelCallback(wheel(1));
+
+  expect(runCommand).not.toHaveBeenCalled();
+  expect((tool as any).scrolled).toBe(1);
 });
 
 it('scrolls slices as before on a multi-image stack', () => {

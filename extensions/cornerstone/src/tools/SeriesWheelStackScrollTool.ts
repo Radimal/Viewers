@@ -1,9 +1,10 @@
 import { StackScrollTool } from '@cornerstonejs/tools';
 import { getEnabledElement } from '@cornerstonejs/core';
 
-// ponytail: fixed cooldown so one wheel flick (or trackpad momentum) moves one series;
-// make it a preference if readers find it too slow/fast.
-const SERIES_STEP_COOLDOWN_MS = 300;
+// ponytail: one series per gesture: a step needs this long with no wheel input, so a trackpad
+// swipe's momentum (1-2 s of events) or a free-spinning wheel moves one series. Make it a
+// preference if readers find it too slow.
+const SERIES_STEP_QUIET_MS = 300;
 
 /**
  * Radimal: cs3d's StackScroll, except the wheel over a single-image viewport
@@ -16,21 +17,26 @@ const SERIES_STEP_COOLDOWN_MS = 300;
  */
 class SeriesWheelStackScrollTool extends StackScrollTool {
   static commandsManager;
-  lastSeriesStepAt = 0;
+  lastWheelAt = 0;
 
   mouseWheelCallback(evt) {
     const { element, wheel } = evt.detail;
     const viewport = getEnabledElement(element)?.viewport as any;
-    if (viewport?.getNumberOfSlices?.() !== 1) {
+    // Bound image count, not getNumberOfSlices(): native viewports report 1 slice while
+    // a CT is still binding (see viewportDataShape.getViewportSliceCount).
+    if (viewport?.getImageIds?.()?.length !== 1) {
       return super.mouseWheelCallback(evt);
     }
 
     const now = Date.now();
-    if (now - this.lastSeriesStepAt < SERIES_STEP_COOLDOWN_MS) {
+    const quiet = now - this.lastWheelAt >= SERIES_STEP_QUIET_MS;
+    this.lastWheelAt = now;
+    if (!quiet) {
       return;
     }
-    this.lastSeriesStepAt = now;
 
+    // excludeNonImageModalities also leaves an SR/SEG viewport alone (its stack is the
+    // referenced image series, so it can look like a single image).
     SeriesWheelStackScrollTool.commandsManager?.runCommand('updateViewportDisplaySet', {
       viewportId: viewport.id,
       direction: wheel.direction * (this.configuration.invert ? -1 : 1),

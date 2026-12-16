@@ -968,6 +968,11 @@ const commandsModule = ({
       if (!activeDisplaySet) {
         return;
       }
+      // Radimal: an SR/SEG viewport isn't an image series to step away from — the wheel
+      // (which passes excludeNonImageModalities) would otherwise replace the SR view.
+      if (excludeNonImageModalities && nonImageModalities.includes(activeDisplaySet.Modality)) {
+        return;
+      }
 
       const currentStudyInstanceUID = activeDisplaySet.StudyInstanceUID;
       const currentDisplaySets = allDisplaySets.filter(
@@ -996,6 +1001,8 @@ const commandsModule = ({
 
       if (displaySetIndexToShow < 0 || displaySetIndexToShow >= currentDisplaySets.length) {
         uiNotificationService.show({
+          // Fixed id: repeated boundary hits (wheel, held key) replace one toast, not stack.
+          id: 'series-navigation-boundary',
           title: 'Series Navigation',
           message:
             direction > 0
