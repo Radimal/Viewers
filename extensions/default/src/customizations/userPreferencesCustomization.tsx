@@ -229,6 +229,8 @@ function UserPreferencesModalDefault({ hide }: { hide: () => void }) {
     invertZoom: utils.getZoomInversion(),
     // Read by the Zoom tool on every wheel event; off = 3.10's centre zoom.
     zoomTowardCursor: localStorage.getItem('zoomTowardCursor') === 'true',
+    // Read by the StackScroll tool on every wheel event; off = wheel does nothing on one image.
+    wheelStepsSeries: localStorage.getItem('wheelStepsSeries') === 'true',
     pinnedTools: getPinnedToolsPref(),
     annotationColor: getAnnotationColor(),
     // Radimal (3.10 parity): auto-reopen the saved multi-monitor layout when a
@@ -296,6 +298,7 @@ function UserPreferencesModalDefault({ hide }: { hide: () => void }) {
       invertScrollWheel: false,
       invertZoom: false,
       zoomTowardCursor: false,
+      wheelStepsSeries: false,
       annotationColor: null,
     }));
     MOUSE_TOOL_OPTIONS.forEach(toolName =>
@@ -485,6 +488,18 @@ function UserPreferencesModalDefault({ hide }: { hide: () => void }) {
               checked={state.invertScrollWheel}
               onCheckedChange={value => setState(s => ({ ...s, invertScrollWheel: !!value }))}
               aria-label="Invert Scroll Wheel"
+            />
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-foreground text-base">
+              {t('WheelStepsSeries', {
+                defaultValue: 'Scroll Wheel Changes Series on Single Images',
+              })}
+            </span>
+            <Checkbox
+              checked={state.wheelStepsSeries}
+              onCheckedChange={value => setState(s => ({ ...s, wheelStepsSeries: !!value }))}
+              aria-label="Scroll Wheel Changes Series on Single Images"
             />
           </div>
           <div className="flex items-center justify-between gap-2">
@@ -695,6 +710,7 @@ function UserPreferencesModalDefault({ hide }: { hide: () => void }) {
                 localStorage.setItem('invertScrollWheel', String(state.invertScrollWheel));
                 localStorage.setItem('invertZoom', String(state.invertZoom));
                 localStorage.setItem('zoomTowardCursor', String(state.zoomTowardCursor));
+                localStorage.setItem('wheelStepsSeries', String(state.wheelStepsSeries));
                 localStorage.setItem(PINNED_TOOLS_KEY, JSON.stringify(state.pinnedTools));
               } catch (e) {
                 /* storage unavailable */
