@@ -39,6 +39,7 @@ import interleaveTopToBottom from './utils/interleaveTopToBottom';
 import initContextMenu from './initContextMenu';
 import initDoubleClick from './initDoubleClick';
 import setupAutoImageSliceSync from './utils/imageSliceSync/autoImageSliceSync';
+import setupCrossWindowSliceSync from './utils/imageSliceSync/crossWindowSliceSync';
 import initViewTiming from './utils/initViewTiming';
 import reportWebGLContextLoss from './utils/reportWebGLContextLoss';
 import recoverFromWebGLContextLoss from './utils/recoverFromWebGLContextLoss';
@@ -400,6 +401,8 @@ export default async function init({
 
   // Radimal: automatic slice-sync grouping across compatible viewports.
   setupAutoImageSliceSync({ servicesManager });
+  // Radimal: and across viewer windows on other monitors.
+  setupCrossWindowSliceSync({ servicesManager });
 
   colormaps.forEach(registerColormap);
 

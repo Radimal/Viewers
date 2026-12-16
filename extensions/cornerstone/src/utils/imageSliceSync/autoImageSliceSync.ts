@@ -34,7 +34,7 @@ const ANATOMY_KEYWORDS = [
   'neck',
 ];
 
-function getViewportMetadata(viewport, displaySetService) {
+export function getViewportMetadata(viewport, displaySetService) {
   const { displaySetInstanceUIDs } = viewport;
 
   if (!displaySetInstanceUIDs || displaySetInstanceUIDs.length === 0) {
@@ -67,7 +67,7 @@ function getViewportMetadata(viewport, displaySetService) {
   };
 }
 
-function areViewportsCompatibleForSync(metadata1, metadata2) {
+export function areViewportsCompatibleForSync(metadata1, metadata2) {
   if (
     metadata1.PatientID &&
     metadata2.PatientID &&
