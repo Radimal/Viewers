@@ -68,6 +68,11 @@ const CornerstoneViewportDownloadForm = ({
     return () => {
       Object.keys(toolModeAndBindings).forEach(toolName => {
         const { mode, bindings } = toolModeAndBindings[toolName];
+        // Re-setting an unchanged mode re-runs its onSetTool* hook, which resets some tools
+        // (VolumeCropping hides its crop box in onSetToolActive).
+        if (toolGroup.toolOptions[toolName]?.mode === mode) {
+          return;
+        }
         try {
           toolGroup.setToolMode(toolName, mode, { bindings });
         } catch (error) {
