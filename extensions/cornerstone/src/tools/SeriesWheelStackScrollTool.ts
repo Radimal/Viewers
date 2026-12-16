@@ -38,7 +38,9 @@ class SeriesWheelStackScrollTool extends StackScrollTool {
       return super.mouseWheelCallback(evt);
     }
 
-    const now = Date.now();
+    // The event's own timestamp, not handler time: momentum events queued behind a series
+    // switch's render would otherwise arrive "late" and look like a new gesture.
+    const now = evt.detail.event?.timeStamp ?? performance.now();
     const quiet = now - this.lastWheelAt >= SERIES_STEP_QUIET_MS;
     this.lastWheelAt = now;
     if (!quiet) {

@@ -21,11 +21,17 @@ jest.mock('@cornerstonejs/core', () => ({
 
 import SeriesWheelStackScrollTool from './SeriesWheelStackScrollTool';
 
-const wheel = direction => ({ detail: { element: {}, wheel: { direction } } });
+let clock = 0;
+const wheel = direction => ({
+  detail: { element: {}, wheel: { direction }, event: { timeStamp: clock } },
+});
+const advance = ms => {
+  clock += ms;
+};
 const runCommand = jest.fn();
 
 beforeEach(() => {
-  jest.useFakeTimers();
+  clock = 1000;
   localStorage.setItem('wheelStepsSeries', 'true');
   runCommand.mockClear();
   mockViewport.slices = 1;
@@ -56,11 +62,11 @@ it('moves one series per gesture, however long its momentum lasts', () => {
   // 1.5 s trackpad swipe: an event every 50 ms
   for (let i = 0; i < 30; i++) {
     tool.mouseWheelCallback(wheel(1));
-    jest.advanceTimersByTime(50);
+    advance(50);
   }
   expect(runCommand).toHaveBeenCalledTimes(1);
 
-  jest.advanceTimersByTime(150);
+  advance(150);
   tool.mouseWheelCallback(wheel(1));
   expect(runCommand).toHaveBeenCalledTimes(2);
 });
@@ -93,4 +99,20 @@ it('is off by default: the wheel on a single image scrolls as stock StackScroll'
 
   expect(runCommand).not.toHaveBeenCalled();
   expect((tool as any).scrolled).toBe(1);
+});
+
+it('counts time by event timestamps, so events queued behind a switch stay one gesture', () => {
+  const tool = new SeriesWheelStackScrollTool();
+  tool.mouseWheelCallback(wheel(1));
+  // The switch blocks the main thread for 400 ms: handler time jumps, but the queued
+  // momentum events still carry the times they were generated.
+  jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 400);
+  jest.spyOn(performance, 'now').mockReturnValue(performance.now() + 400);
+  advance(16);
+  tool.mouseWheelCallback(wheel(1));
+  advance(16);
+  tool.mouseWheelCallback(wheel(1));
+
+  expect(runCommand).toHaveBeenCalledTimes(1);
+  jest.restoreAllMocks();
 });
