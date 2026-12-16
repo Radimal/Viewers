@@ -1,6 +1,4 @@
-import getVolumeCroppingToolGroup, {
-  getVolumeCroppingState,
-} from './getVolumeCroppingToolGroup';
+import getVolumeCroppingToolGroup, { getVolumeCroppingState } from './getVolumeCroppingToolGroup';
 
 jest.mock('@cornerstonejs/tools', () => ({
   Enums: { ToolModes: { Active: 'Active', Passive: 'Passive', Disabled: 'Disabled' } },
@@ -46,3 +44,17 @@ describe('getVolumeCroppingToolGroup', () => {
   });
 });
 
+describe('getVolumeCroppingToolGroup without a 3D viewport', () => {
+  it('returns a group whose crop is still on, so the button can turn it off', () => {
+    const on = makeGroup({ mode: 'Active', viewportIds: [] });
+    const service = {
+      getToolGroupForViewport: () => undefined,
+      getToolGroupIds: () => ['on'],
+      getToolGroup: () => on,
+    };
+    expect(getVolumeCroppingToolGroup(service as never, 'mpr')).toBe(on);
+    const off = makeGroup({ viewportIds: [] });
+    service.getToolGroup = () => off;
+    expect(getVolumeCroppingToolGroup(service as never, 'mpr')).toBeUndefined();
+  });
+});

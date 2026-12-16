@@ -20,7 +20,8 @@ export function getVolumeCroppingState(toolGroup): Enums.ToolModes {
 /**
  * The tool group that holds VolumeCropping: the group of `viewportId` when it has the
  * tool, otherwise the first group with the tool that has viewports. The second case
- * lets the main toolbar work while an MPR viewport is active.
+ * lets the main toolbar work while an MPR viewport is active. Last, a group whose crop
+ * is still on after its 3D viewport left the layout, so the button can turn it off.
  */
 export default function getVolumeCroppingToolGroup(
   toolGroupService: AppTypes.Services['toolGroupService'],
@@ -28,11 +29,13 @@ export default function getVolumeCroppingToolGroup(
 ) {
   const hasCropping = toolGroup =>
     toolGroup?.hasTool(toolNames.VolumeCropping) ? toolGroup : undefined;
+  const groups = toolGroupService
+    .getToolGroupIds()
+    .map(id => hasCropping(toolGroupService.getToolGroup(id)))
+    .filter(Boolean);
   return (
     (viewportId && hasCropping(toolGroupService.getToolGroupForViewport(viewportId))) ||
-    toolGroupService
-      .getToolGroupIds()
-      .map(id => hasCropping(toolGroupService.getToolGroup(id)))
-      .find(toolGroup => toolGroup?.getViewportIds().length)
+    groups.find(toolGroup => toolGroup.getViewportIds().length) ||
+    groups.find(toolGroup => getVolumeCroppingState(toolGroup) !== Enums.ToolModes.Disabled)
   );
 }

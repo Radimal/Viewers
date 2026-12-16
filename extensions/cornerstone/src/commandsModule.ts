@@ -1434,13 +1434,24 @@ function commandsModule({
       }
       const { Active, Passive, Disabled } = Enums.ToolModes;
       const current = getVolumeCroppingState(toolGroup);
-      const next = mode ?? (current === Active ? Passive : current === Passive ? Disabled : Active);
+      // With no 3D viewport left, the crop tool has nothing to draw on: only turn it off.
+      const hasViewport = toolGroup.getViewportIds().length > 0;
+      const next = !hasViewport
+        ? Disabled
+        : (mode ?? (current === Active ? Passive : current === Passive ? Disabled : Active));
       if (next === current) {
         // A second activation would record VolumeCropping as its own previous primary tool.
         return;
       }
       const tool = toolGroup.getToolInstance(toolNames.VolumeCropping);
 
+      // Off removes the crop. onSetToolActive builds a box only when it has no handles, and
+      // handles from a 3D viewport that has since left the layout would block a new box.
+      if (current === Disabled) {
+        tool.originalClippingPlanes = [];
+        tool.sphereStates = [];
+        tool.edgeLines = {};
+      }
       // The crop box is built in onSetToolActive, so Disabled -> Passive activates first.
       if (next === Active || current === Disabled) {
         actions.setToolActive({
@@ -1466,10 +1477,24 @@ function commandsModule({
         toolGroup.setToolPassive(toolNames.VolumeCropping, { removeAllBindings: true });
       }
       if (next === Disabled) {
-        tool.setClippingPlanesVisible(false);
+        if (hasViewport) {
+          tool.setClippingPlanesVisible(false);
+        } else {
+          // setClippingPlanesVisible renders the 3D viewport; record the state only.
+          tool.configuration.showClippingPlanes = false;
+        }
         toolGroup.setToolDisabled(toolNames.VolumeCropping);
       }
 
+      // The MPR crop lines are stored per frame of reference, so lines of viewports that left
+      // the layout outlive them. VolumeCroppingControl's onSetToolActive takes any it finds as
+      // its own and removes them instead of drawing, so clear them all when the box changes.
+      if (next === Disabled || current === Disabled) {
+        annotation.state
+          .getAllAnnotations()
+          .filter(({ metadata }) => metadata?.toolName === toolNames.VolumeCroppingControl)
+          .forEach(({ annotationUID }) => annotation.state.removeAnnotation(annotationUID));
+      }
       toolGroupService.getToolGroupIds().forEach(toolGroupId => {
         const controlGroup = toolGroupService.getToolGroup(toolGroupId);
         if (!controlGroup?.hasTool(toolNames.VolumeCroppingControl)) {

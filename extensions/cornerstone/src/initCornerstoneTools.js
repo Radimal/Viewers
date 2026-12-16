@@ -64,6 +64,8 @@ export default function initCornerstoneTools(configuration = {}) {
   ReferenceLinesTool.isAnnotation = false;
   AdvancedMagnifyTool.isAnnotation = false;
   PlanarFreehandContourSegmentationTool.isAnnotation = false;
+  VolumeCroppingTool.isAnnotation = false;
+  VolumeCroppingControlTool.isAnnotation = false;
 
   init({
     addons: {
