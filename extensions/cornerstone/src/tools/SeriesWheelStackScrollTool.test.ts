@@ -26,6 +26,7 @@ const runCommand = jest.fn();
 
 beforeEach(() => {
   jest.useFakeTimers();
+  localStorage.setItem('wheelStepsSeries', 'true');
   runCommand.mockClear();
   mockViewport.slices = 1;
   SeriesWheelStackScrollTool.commandsManager = { runCommand };
@@ -59,7 +60,7 @@ it('moves one series per gesture, however long its momentum lasts', () => {
   }
   expect(runCommand).toHaveBeenCalledTimes(1);
 
-  jest.advanceTimersByTime(300);
+  jest.advanceTimersByTime(150);
   tool.mouseWheelCallback(wheel(1));
   expect(runCommand).toHaveBeenCalledTimes(2);
 });
@@ -76,6 +77,16 @@ it('scrolls normally while a stack is still binding (no image ids yet)', () => {
 
 it('scrolls slices as before on a multi-image stack', () => {
   mockViewport.slices = 40;
+  const tool = new SeriesWheelStackScrollTool();
+
+  tool.mouseWheelCallback(wheel(1));
+
+  expect(runCommand).not.toHaveBeenCalled();
+  expect((tool as any).scrolled).toBe(1);
+});
+
+it('is off by default: the wheel on a single image scrolls as stock StackScroll', () => {
+  localStorage.removeItem('wheelStepsSeries');
   const tool = new SeriesWheelStackScrollTool();
 
   tool.mouseWheelCallback(wheel(1));
