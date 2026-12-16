@@ -181,7 +181,7 @@ export default async function init({
   // A configured appConfig.maxCacheSize is used as is.
   initImageCacheLimit(appConfig.maxCacheSize);
 
-  initCornerstoneTools();
+  initCornerstoneTools({ commandsManager });
 
   Settings.getRuntimeSettings().set('useCursors', Boolean(appConfig.useCursors));
 

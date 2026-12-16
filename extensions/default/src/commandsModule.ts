@@ -40,6 +40,8 @@ export type HangingProtocolParams = {
 export type UpdateViewportDisplaySetParams = {
   direction: number;
   excludeNonImageModalities?: boolean;
+  /** Viewport to step; defaults to the active one (e.g. the wheel targets the hovered viewport). */
+  viewportId?: string;
 };
 
 const commandsModule = ({
@@ -943,13 +945,14 @@ const commandsModule = ({
     updateViewportDisplaySet: ({
       direction,
       excludeNonImageModalities,
+      viewportId,
     }: UpdateViewportDisplaySetParams) => {
       const nonImageModalities = ['SR', 'SEG', 'SM', 'RTSTRUCT', 'RTPLAN', 'RTDOSE'];
 
       const allDisplaySets = [...displaySetService.activeDisplaySets];
 
-      const { activeViewportId, viewports, isHangingProtocolLayout } =
-        viewportGridService.getState();
+      const { viewports, isHangingProtocolLayout } = viewportGridService.getState();
+      const activeViewportId = viewportId ?? viewportGridService.getState().activeViewportId;
 
       const displaySetInstanceUIDs = viewports.get(activeViewportId)?.displaySetInstanceUIDs;
       if (!displaySetInstanceUIDs) {

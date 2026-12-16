@@ -54,6 +54,7 @@ import CalibrationLineTool from './tools/CalibrationLineTool';
 import WheelZoomTool from './tools/WheelZoomTool';
 import { applyAnnotationColor, followAnnotationColor } from './utils/annotationColor';
 import ImageOverlayViewerTool from './tools/ImageOverlayViewerTool';
+import SeriesWheelStackScrollTool from './tools/SeriesWheelStackScrollTool';
 
 export default function initCornerstoneTools(configuration = {}) {
   CrosshairsTool.isAnnotation = false;
@@ -76,7 +77,8 @@ export default function initCornerstoneTools(configuration = {}) {
   addTool(PanTool);
   addTool(SegmentBidirectionalTool);
   addTool(WindowLevelTool);
-  addTool(StackScrollTool);
+  SeriesWheelStackScrollTool.commandsManager = configuration.commandsManager;
+  addTool(SeriesWheelStackScrollTool); // Radimal: wheel over a single image steps series, registered as 'StackScroll'
   addTool(PlanarRotateTool);
   addTool(VolumeRotateTool);
   addTool(WheelZoomTool); // Radimal: 3.10 wheel feel, registered as 'Zoom'
