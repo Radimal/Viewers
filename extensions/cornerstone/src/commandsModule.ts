@@ -1448,6 +1448,14 @@ function commandsModule({
       // Off removes the crop. onSetToolActive builds a box only when it has no handles, and
       // handles from a 3D viewport that has since left the layout would block a new box.
       if (current === Disabled) {
+        // The new handles reuse the old actor UIDs, and addActor skips a UID it already
+        // holds: remove the old ones, or the new box would never be drawn.
+        tool
+          ._getViewport?.()
+          ?.removeActors([
+            ...(tool.sphereStates ?? []).map(({ uid }) => uid),
+            ...Object.keys(tool.edgeLines ?? {}),
+          ]);
         tool.originalClippingPlanes = [];
         tool.sphereStates = [];
         tool.edgeLines = {};
