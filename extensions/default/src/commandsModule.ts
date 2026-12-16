@@ -40,6 +40,8 @@ export type HangingProtocolParams = {
 export type UpdateViewportDisplaySetParams = {
   direction: number;
   excludeNonImageModalities?: boolean;
+  /** Viewport to step; defaults to the active one (e.g. the wheel targets the hovered viewport). */
+  viewportId?: string;
 };
 
 const commandsModule = ({
@@ -943,13 +945,14 @@ const commandsModule = ({
     updateViewportDisplaySet: ({
       direction,
       excludeNonImageModalities,
+      viewportId,
     }: UpdateViewportDisplaySetParams) => {
       const nonImageModalities = ['SR', 'SEG', 'SM', 'RTSTRUCT', 'RTPLAN', 'RTDOSE'];
 
       const allDisplaySets = [...displaySetService.activeDisplaySets];
 
-      const { activeViewportId, viewports, isHangingProtocolLayout } =
-        viewportGridService.getState();
+      const { viewports, isHangingProtocolLayout } = viewportGridService.getState();
+      const activeViewportId = viewportId ?? viewportGridService.getState().activeViewportId;
 
       const displaySetInstanceUIDs = viewports.get(activeViewportId)?.displaySetInstanceUIDs;
       if (!displaySetInstanceUIDs) {
@@ -963,6 +966,11 @@ const commandsModule = ({
         displaySetInstanceUIDs.includes(displaySet.displaySetInstanceUID)
       );
       if (!activeDisplaySet) {
+        return;
+      }
+      // Radimal: an SR/SEG viewport isn't an image series to step away from — the wheel
+      // (which passes excludeNonImageModalities) would otherwise replace the SR view.
+      if (excludeNonImageModalities && nonImageModalities.includes(activeDisplaySet.Modality)) {
         return;
       }
 
@@ -993,6 +1001,8 @@ const commandsModule = ({
 
       if (displaySetIndexToShow < 0 || displaySetIndexToShow >= currentDisplaySets.length) {
         uiNotificationService.show({
+          // Fixed id: repeated boundary hits (wheel, held key) replace one toast, not stack.
+          id: 'series-navigation-boundary',
           title: 'Series Navigation',
           message:
             direction > 0
