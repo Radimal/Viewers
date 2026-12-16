@@ -21,6 +21,7 @@ export const CANARY_SETTING_KEYS = [
   'invertZoom',
   'zoomSpeed',
   'zoomTowardCursor',
+  'wheelStepsSeries',
   'userLayoutPreference',
   'userLayoutPreferenceByModality',
   'openAdditionalWindowsOnStart',
