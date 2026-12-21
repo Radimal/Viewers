@@ -1,6 +1,7 @@
 import { cache } from '@cornerstonejs/core';
 import {
   initImageCacheLimit,
+  IOS_STACK_IMAGE_CACHE_BYTES,
   restoreFullImageCacheForVolumes,
   STACK_IMAGE_CACHE_BYTES,
 } from './imageCacheLimit';
@@ -21,6 +22,42 @@ describe('image cache limit', () => {
   it('starts stack reading at 2 GB', () => {
     initImageCacheLimit(undefined);
     expect(cache.getMaxCacheSize()).toBe(STACK_IMAGE_CACHE_BYTES);
+  });
+
+  describe('on iPhone and iPad', () => {
+    const realUA = navigator.userAgent;
+    const setDevice = (userAgent: string, maxTouchPoints: number) => {
+      Object.defineProperty(navigator, 'userAgent', { value: userAgent, configurable: true });
+      Object.defineProperty(navigator, 'maxTouchPoints', {
+        value: maxTouchPoints,
+        configurable: true,
+      });
+    };
+    afterEach(() => setDevice(realUA, 0));
+
+    it('starts at 512 MB on an iPhone', () => {
+      setDevice('Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15', 5);
+      initImageCacheLimit(undefined);
+      expect(cache.getMaxCacheSize()).toBe(IOS_STACK_IMAGE_CACHE_BYTES);
+    });
+
+    it('starts at 512 MB on an iPad, which reports a Mac user agent', () => {
+      setDevice('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15', 5);
+      initImageCacheLimit(undefined);
+      expect(cache.getMaxCacheSize()).toBe(IOS_STACK_IMAGE_CACHE_BYTES);
+    });
+
+    it('leaves desktop Safari (a Mac without touch) at 2 GB', () => {
+      setDevice('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15', 0);
+      initImageCacheLimit(undefined);
+      expect(cache.getMaxCacheSize()).toBe(STACK_IMAGE_CACHE_BYTES);
+    });
+
+    it('still uses a configured limit as is', () => {
+      setDevice('Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15', 5);
+      initImageCacheLimit(1 * GB);
+      expect(cache.getMaxCacheSize()).toBe(1 * GB);
+    });
   });
 
   it('gives a session that opens a volume the full 3 GB, as before', () => {
