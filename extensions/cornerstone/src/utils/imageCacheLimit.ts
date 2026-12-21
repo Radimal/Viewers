@@ -21,37 +21,41 @@ export const IPAD_STACK_IMAGE_CACHE_BYTES = 768 * 1024 * 1024;
 // cornerstone's own default, which every reader had before.
 const VOLUME_IMAGE_CACHE_BYTES = 3 * ONE_GB;
 
-let configured = false;
-
-/** iPadOS reports a Mac user agent, so a touch-capable "Mac" is an iPad. */
-function isIPad(ua: string): boolean {
-  return /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
-}
+let fixed = false;
 
 /** Starting stack cache for this device. */
 export function defaultStackImageCacheBytes(): number {
   const ua = navigator.userAgent || '';
-  if (/iPhone|iPod/.test(ua)) {
+  // iPadOS, and iPhone with "Request Desktop Website", report a Mac user agent: a touch-capable
+  // "Mac" is one of the two, told apart by screen size (largest iPhone is 956 points tall).
+  const touchMac = /Macintosh/.test(ua) && navigator.maxTouchPoints > 1;
+  const phoneScreen = Math.max(screen.width, screen.height) < 1024;
+  if (/iPhone|iPod/.test(ua) || (touchMac && phoneScreen)) {
     return IPHONE_STACK_IMAGE_CACHE_BYTES;
   }
-  return isIPad(ua) ? IPAD_STACK_IMAGE_CACHE_BYTES : STACK_IMAGE_CACHE_BYTES;
+  return /iPad/.test(ua) || touchMac ? IPAD_STACK_IMAGE_CACHE_BYTES : STACK_IMAGE_CACHE_BYTES;
 }
 
-/** Set the limit once at startup. A configured appConfig.maxCacheSize is final. */
+/**
+ * Set the limit once at startup. A configured appConfig.maxCacheSize is final, and so is an
+ * iPhone/iPad tier: a 3 GB volume cache gets the tab killed there, and MPR gaps beat a reload.
+ */
 export function initImageCacheLimit(maxCacheSize?: number): void {
-  configured = Boolean(maxCacheSize);
-  cache.setMaxCacheSize(maxCacheSize || defaultStackImageCacheBytes());
+  const bytes = maxCacheSize || defaultStackImageCacheBytes();
+  fixed = Boolean(maxCacheSize) || bytes < STACK_IMAGE_CACHE_BYTES;
+  cache.setMaxCacheSize(bytes);
 }
 
 /**
  * Volume slices are ordinary cache entries, evicted oldest-first alongside stack images and
  * labelmaps. Any limit under 3 GB would evict them sooner than before and leave gaps in MPR (why
- * the Nov 25 Safari cap was reverted), so a session that opens a volume gets the full 3 GB back.
+ * the Nov 25 Safari cap was reverted), so a session that opens a volume gets the full 3 GB back
+ * (not on iPhone/iPad, where that much gets the tab killed).
  * ponytail: volume sessions get no memory saving; pin volume slices against eviction instead if
  * Sentry still shows MPR sessions running out.
  */
 export function restoreFullImageCacheForVolumes(): void {
-  if (!configured && cache.getMaxCacheSize() < VOLUME_IMAGE_CACHE_BYTES) {
+  if (!fixed && cache.getMaxCacheSize() < VOLUME_IMAGE_CACHE_BYTES) {
     cache.setMaxCacheSize(VOLUME_IMAGE_CACHE_BYTES);
   }
 }

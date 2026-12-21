@@ -34,6 +34,11 @@ describe('image cache limit', () => {
         configurable: true,
       });
     };
+    const setScreen = (width: number, height: number) => {
+      Object.defineProperty(screen, 'width', { value: width, configurable: true });
+      Object.defineProperty(screen, 'height', { value: height, configurable: true });
+    };
+    beforeEach(() => setScreen(1024, 1366));
     afterEach(() => setDevice(realUA, 0));
 
     it('starts at 512 MB on an iPhone', () => {
@@ -60,6 +65,20 @@ describe('image cache limit', () => {
       setDevice('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15', 0);
       initImageCacheLimit(undefined);
       expect(cache.getMaxCacheSize()).toBe(STACK_IMAGE_CACHE_BYTES);
+    });
+
+    it('gives an iPhone in desktop-website mode (touch Mac UA, phone screen) the iPhone tier', () => {
+      setDevice('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15', 5);
+      setScreen(430, 932);
+      initImageCacheLimit(undefined);
+      expect(cache.getMaxCacheSize()).toBe(IPHONE_STACK_IMAGE_CACHE_BYTES);
+    });
+
+    it('keeps the iPad tier when a volume opens', () => {
+      setDevice('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15', 5);
+      initImageCacheLimit(undefined);
+      restoreFullImageCacheForVolumes();
+      expect(cache.getMaxCacheSize()).toBe(IPAD_STACK_IMAGE_CACHE_BYTES);
     });
 
     it('still uses a configured limit as is', () => {
