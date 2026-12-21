@@ -10,11 +10,14 @@ export const STACK_IMAGE_CACHE_BYTES = 2 * ONE_GB;
 // readers see the viewer refresh, then "A problem repeatedly occurred", typically while scrolling
 // through ultrasound cine clips, whose frames pile up in the cache. Desktop Safari is unaffected.
 // Two tiers by device type: Safari doesn't expose RAM (no navigator.deviceMemory), and iPhones
-// (4-8 GB) get less per tab than iPads (3-16 GB).
-// ponytail: 1 GB for every iPad, including 3 GB base models; lower it if Sentry shows iPads
+// (4-8 GB) get less per tab than iPads (3-16 GB). A reported echo study has 910x1260 colour clips
+// of 134-587 MB each once decoded; an iPad crashed after about two of them under the old 2 GB cap.
+// 768 MB still holds the largest of those clips whole, so cine never refetches on iPad. Frames are
+// evicted one at a time, oldest first, so a clip larger than the cap still plays (refetching).
+// ponytail: one figure for every iPad, including 3 GB base models; lower it if Sentry shows iPads
 // still losing WebGL contexts.
 export const IPHONE_STACK_IMAGE_CACHE_BYTES = 512 * 1024 * 1024;
-export const IPAD_STACK_IMAGE_CACHE_BYTES = ONE_GB;
+export const IPAD_STACK_IMAGE_CACHE_BYTES = 768 * 1024 * 1024;
 // cornerstone's own default, which every reader had before.
 const VOLUME_IMAGE_CACHE_BYTES = 3 * ONE_GB;
 

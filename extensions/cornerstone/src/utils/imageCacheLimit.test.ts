@@ -43,11 +43,11 @@ describe('image cache limit', () => {
       expect(IPHONE_STACK_IMAGE_CACHE_BYTES).toBe(512 * 1024 * 1024);
     });
 
-    it('starts at 1 GB on an iPad, which reports a Mac user agent', () => {
+    it('starts at 768 MB on an iPad, which reports a Mac user agent', () => {
       setDevice('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15', 5);
       initImageCacheLimit(undefined);
       expect(cache.getMaxCacheSize()).toBe(IPAD_STACK_IMAGE_CACHE_BYTES);
-      expect(IPAD_STACK_IMAGE_CACHE_BYTES).toBe(GB);
+      expect(IPAD_STACK_IMAGE_CACHE_BYTES).toBe(768 * 1024 * 1024);
     });
 
     it('treats an iPad that still sends an iPad user agent as an iPad', () => {
