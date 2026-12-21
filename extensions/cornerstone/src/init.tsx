@@ -177,7 +177,7 @@ export default async function init({
   // per-session; when the param is absent, appConfig.genericViewports.enabled wins.
   setNextViewportsEnabled(resolveNextViewportsEnabled(genericViewportsConfig.enabled));
 
-  // Radimal: 2 GB for stack reading (512 MB on iPhone/iPad), back to 3 GB once a volume opens
+  // Radimal: 2 GB for stack reading (iPhone 512 MB, iPad 1 GB), back to 3 GB once a volume opens
   // (imageCacheLimit.ts).
   // A configured appConfig.maxCacheSize is used as is.
   initImageCacheLimit(appConfig.maxCacheSize);

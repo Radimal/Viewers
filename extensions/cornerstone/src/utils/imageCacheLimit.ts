@@ -9,25 +9,35 @@ export const STACK_IMAGE_CACHE_BYTES = 2 * ONE_GB;
 // iOS/iPadOS Safari (and every iOS browser, all WebKit) kills a tab far below 2 GB and reloads it:
 // readers see the viewer refresh, then "A problem repeatedly occurred", typically while scrolling
 // through ultrasound cine clips, whose frames pile up in the cache. Desktop Safari is unaffected.
-// ponytail: one flat cap for iPhone and iPad; split by device if iPads need more cine headroom.
-export const IOS_STACK_IMAGE_CACHE_BYTES = 512 * 1024 * 1024;
+// Two tiers by device type: Safari doesn't expose RAM (no navigator.deviceMemory), and iPhones
+// (4-8 GB) get less per tab than iPads (3-16 GB).
+// ponytail: 1 GB for every iPad, including 3 GB base models; lower it if Sentry shows iPads
+// still losing WebGL contexts.
+export const IPHONE_STACK_IMAGE_CACHE_BYTES = 512 * 1024 * 1024;
+export const IPAD_STACK_IMAGE_CACHE_BYTES = ONE_GB;
 // cornerstone's own default, which every reader had before.
 const VOLUME_IMAGE_CACHE_BYTES = 3 * ONE_GB;
 
 let configured = false;
 
-/** iPhone, iPod or iPad. iPadOS reports a Mac user agent, so a touch-capable "Mac" is an iPad. */
-export function isAppleMobile(): boolean {
+/** iPadOS reports a Mac user agent, so a touch-capable "Mac" is an iPad. */
+function isIPad(ua: string): boolean {
+  return /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+}
+
+/** Starting stack cache for this device. */
+export function defaultStackImageCacheBytes(): number {
   const ua = navigator.userAgent || '';
-  return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  if (/iPhone|iPod/.test(ua)) {
+    return IPHONE_STACK_IMAGE_CACHE_BYTES;
+  }
+  return isIPad(ua) ? IPAD_STACK_IMAGE_CACHE_BYTES : STACK_IMAGE_CACHE_BYTES;
 }
 
 /** Set the limit once at startup. A configured appConfig.maxCacheSize is final. */
 export function initImageCacheLimit(maxCacheSize?: number): void {
   configured = Boolean(maxCacheSize);
-  cache.setMaxCacheSize(
-    maxCacheSize || (isAppleMobile() ? IOS_STACK_IMAGE_CACHE_BYTES : STACK_IMAGE_CACHE_BYTES)
-  );
+  cache.setMaxCacheSize(maxCacheSize || defaultStackImageCacheBytes());
 }
 
 /**

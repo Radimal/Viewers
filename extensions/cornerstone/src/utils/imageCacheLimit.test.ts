@@ -1,7 +1,8 @@
 import { cache } from '@cornerstonejs/core';
 import {
   initImageCacheLimit,
-  IOS_STACK_IMAGE_CACHE_BYTES,
+  IPAD_STACK_IMAGE_CACHE_BYTES,
+  IPHONE_STACK_IMAGE_CACHE_BYTES,
   restoreFullImageCacheForVolumes,
   STACK_IMAGE_CACHE_BYTES,
 } from './imageCacheLimit';
@@ -38,13 +39,21 @@ describe('image cache limit', () => {
     it('starts at 512 MB on an iPhone', () => {
       setDevice('Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15', 5);
       initImageCacheLimit(undefined);
-      expect(cache.getMaxCacheSize()).toBe(IOS_STACK_IMAGE_CACHE_BYTES);
+      expect(cache.getMaxCacheSize()).toBe(IPHONE_STACK_IMAGE_CACHE_BYTES);
+      expect(IPHONE_STACK_IMAGE_CACHE_BYTES).toBe(512 * 1024 * 1024);
     });
 
-    it('starts at 512 MB on an iPad, which reports a Mac user agent', () => {
+    it('starts at 1 GB on an iPad, which reports a Mac user agent', () => {
       setDevice('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15', 5);
       initImageCacheLimit(undefined);
-      expect(cache.getMaxCacheSize()).toBe(IOS_STACK_IMAGE_CACHE_BYTES);
+      expect(cache.getMaxCacheSize()).toBe(IPAD_STACK_IMAGE_CACHE_BYTES);
+      expect(IPAD_STACK_IMAGE_CACHE_BYTES).toBe(GB);
+    });
+
+    it('treats an iPad that still sends an iPad user agent as an iPad', () => {
+      setDevice('Mozilla/5.0 (iPad; CPU OS 15_8 like Mac OS X) AppleWebKit/605.1.15', 5);
+      initImageCacheLimit(undefined);
+      expect(cache.getMaxCacheSize()).toBe(IPAD_STACK_IMAGE_CACHE_BYTES);
     });
 
     it('leaves desktop Safari (a Mac without touch) at 2 GB', () => {
