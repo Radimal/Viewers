@@ -21,7 +21,8 @@ export const IPAD_STACK_IMAGE_CACHE_BYTES = 768 * 1024 * 1024;
 // cornerstone's own default, which every reader had before.
 const VOLUME_IMAGE_CACHE_BYTES = 3 * ONE_GB;
 
-let fixed = false;
+let configured = false;
+let volumeBytes = VOLUME_IMAGE_CACHE_BYTES;
 
 /** Starting stack cache for this device. */
 export function defaultStackImageCacheBytes(): number {
@@ -36,13 +37,14 @@ export function defaultStackImageCacheBytes(): number {
   return /iPad/.test(ua) || touchMac ? IPAD_STACK_IMAGE_CACHE_BYTES : STACK_IMAGE_CACHE_BYTES;
 }
 
-/**
- * Set the limit once at startup. A configured appConfig.maxCacheSize is final, and so is an
- * iPhone/iPad tier: a 3 GB volume cache gets the tab killed there, and MPR gaps beat a reload.
- */
+/** Set the limit once at startup. A configured appConfig.maxCacheSize is final. */
 export function initImageCacheLimit(maxCacheSize?: number): void {
   const bytes = maxCacheSize || defaultStackImageCacheBytes();
-  fixed = Boolean(maxCacheSize) || bytes < STACK_IMAGE_CACHE_BYTES;
+  configured = Boolean(maxCacheSize);
+  // iPhone/iPad: 3 GB gets the tab killed, so volumes get twice the stack tier (1 GB / 1.5 GB),
+  // room for a 1000-slice 512x512 16-bit CT (~525 MB). ponytail: fixed ceiling, not sized per volume; size it
+  // from the volume's dimensions if iOS readers report MPR gaps on bigger volumes.
+  volumeBytes = bytes < STACK_IMAGE_CACHE_BYTES ? 2 * bytes : VOLUME_IMAGE_CACHE_BYTES;
   cache.setMaxCacheSize(bytes);
 }
 
@@ -50,12 +52,12 @@ export function initImageCacheLimit(maxCacheSize?: number): void {
  * Volume slices are ordinary cache entries, evicted oldest-first alongside stack images and
  * labelmaps. Any limit under 3 GB would evict them sooner than before and leave gaps in MPR (why
  * the Nov 25 Safari cap was reverted), so a session that opens a volume gets the full 3 GB back
- * (not on iPhone/iPad, where that much gets the tab killed).
+ * (iPhone/iPad get a smaller volume ceiling, see initImageCacheLimit).
  * ponytail: volume sessions get no memory saving; pin volume slices against eviction instead if
  * Sentry still shows MPR sessions running out.
  */
 export function restoreFullImageCacheForVolumes(): void {
-  if (!fixed && cache.getMaxCacheSize() < VOLUME_IMAGE_CACHE_BYTES) {
-    cache.setMaxCacheSize(VOLUME_IMAGE_CACHE_BYTES);
+  if (!configured && cache.getMaxCacheSize() < volumeBytes) {
+    cache.setMaxCacheSize(volumeBytes);
   }
 }

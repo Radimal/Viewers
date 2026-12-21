@@ -74,11 +74,16 @@ describe('image cache limit', () => {
       expect(cache.getMaxCacheSize()).toBe(IPHONE_STACK_IMAGE_CACHE_BYTES);
     });
 
-    it('keeps the iPad tier when a volume opens', () => {
+    it('gives volumes twice the device tier on iPad and iPhone, not 3 GB', () => {
       setDevice('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15', 5);
       initImageCacheLimit(undefined);
       restoreFullImageCacheForVolumes();
-      expect(cache.getMaxCacheSize()).toBe(IPAD_STACK_IMAGE_CACHE_BYTES);
+      expect(cache.getMaxCacheSize()).toBe(1.5 * GB);
+
+      setDevice('Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15', 5);
+      initImageCacheLimit(undefined);
+      restoreFullImageCacheForVolumes();
+      expect(cache.getMaxCacheSize()).toBe(1 * GB);
     });
 
     it('still uses a configured limit as is', () => {
