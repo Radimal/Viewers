@@ -61,3 +61,23 @@ export function restoreFullImageCacheForVolumes(): void {
     cache.setMaxCacheSize(volumeBytes);
   }
 }
+
+/**
+ * iPhone/iPad only: true when the open volumes can't all fit under the device's volume ceiling, so
+ * slices get evicted and MPR may silently have gaps. Stack images are older and go first, so only
+ * the volumes themselves are counted; a volume just under the ceiling doesn't warn.
+ */
+export function volumesExceedDeviceCache(): boolean {
+  if (configured || volumeBytes >= VOLUME_IMAGE_CACHE_BYTES) {
+    return false;
+  }
+  const total = cache.getVolumes().reduce((sum, volume) => {
+    if (!volume?.numVoxels) {
+      return sum; // still being created
+    }
+    const bytesPerVoxel = globalThis[volume.dataType]?.BYTES_PER_ELEMENT ?? 4;
+    const components = volume.voxelManager?.numberOfComponents ?? 1;
+    return sum + volume.numVoxels * bytesPerVoxel * components;
+  }, 0);
+  return total > volumeBytes;
+}

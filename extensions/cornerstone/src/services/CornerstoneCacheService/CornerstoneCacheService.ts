@@ -4,7 +4,10 @@ import { cache as cs3DCache, Enums, volumeLoader } from '@cornerstonejs/core';
 import getCornerstoneViewportType from '../../utils/getCornerstoneViewportType';
 import { StackViewportData, VolumeViewportData } from '../../types/CornerstoneCacheService';
 import { VOLUME_LOADER_SCHEME } from '../../constants';
-import { restoreFullImageCacheForVolumes } from '../../utils/imageCacheLimit';
+import {
+  restoreFullImageCacheForVolumes,
+  volumesExceedDeviceCache,
+} from '../../utils/imageCacheLimit';
 
 class CornerstoneCacheService {
   static REGISTRATION = {
@@ -348,6 +351,18 @@ class CornerstoneCacheService {
         volume = await volumeLoader.createAndCacheVolume(volumeId, {
           imageIds: volumeImageIds,
         });
+
+        if (volumesExceedDeviceCache()) {
+          this.servicesManager.services.uiNotificationService.show({
+            // Fixed id: one toast however many volumes open.
+            id: 'volume-too-large-for-device',
+            title: 'Images may be incomplete',
+            message:
+              'This volume is too large for this device, so some slices may be missing in MPR and 3D views. Please use a computer for this study.',
+            type: 'warning',
+            duration: 15000,
+          });
+        }
 
         this.volumeImageIds.set(displaySet.displaySetInstanceUID, volumeImageIds);
 

@@ -5,14 +5,17 @@ import {
   IPHONE_STACK_IMAGE_CACHE_BYTES,
   restoreFullImageCacheForVolumes,
   STACK_IMAGE_CACHE_BYTES,
+  volumesExceedDeviceCache,
 } from './imageCacheLimit';
 
+let mockVolumes = [];
 jest.mock('@cornerstonejs/core', () => {
   let max = 0;
   return {
     cache: {
       getMaxCacheSize: () => max,
       setMaxCacheSize: n => (max = n),
+      getVolumes: () => mockVolumes,
     },
   };
 });
@@ -86,6 +89,25 @@ describe('image cache limit', () => {
       expect(cache.getMaxCacheSize()).toBe(1 * GB);
     });
 
+    it('warns only when the open volumes pass the iOS volume ceiling', () => {
+      setDevice('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15', 5);
+      initImageCacheLimit(undefined);
+      // 512x512x2800 Int16 = 1.37 GB: just under iPad's 1.5 GB
+      const ct = { numVoxels: 512 * 512 * 2800, dataType: 'Int16Array' };
+      mockVolumes = [ct, undefined];
+      expect(volumesExceedDeviceCache()).toBe(false);
+      mockVolumes = [{ ...ct, dataType: 'Float32Array' }]; // 2.7 GB
+      expect(volumesExceedDeviceCache()).toBe(true);
+      mockVolumes = [ct, { numVoxels: 512 * 512 * 400, dataType: 'Int16Array' }]; // two together
+      expect(volumesExceedDeviceCache()).toBe(true);
+
+      setDevice('Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15', 5);
+      initImageCacheLimit(undefined);
+      mockVolumes = [ct]; // over iPhone's 1 GB
+      expect(volumesExceedDeviceCache()).toBe(true);
+      mockVolumes = [];
+    });
+
     it('still uses a configured limit as is', () => {
       setDevice('Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15', 5);
       initImageCacheLimit(1 * GB);
@@ -97,6 +119,13 @@ describe('image cache limit', () => {
     initImageCacheLimit(undefined);
     restoreFullImageCacheForVolumes();
     expect(cache.getMaxCacheSize()).toBe(3 * GB);
+  });
+
+  it('never warns on desktop, whatever the volume size', () => {
+    initImageCacheLimit(undefined);
+    mockVolumes = [{ numVoxels: 512 * 512 * 5000, dataType: 'Float32Array' }];
+    expect(volumesExceedDeviceCache()).toBe(false);
+    mockVolumes = [];
   });
 
   it('never changes a configured limit, smaller or larger', () => {
