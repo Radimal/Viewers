@@ -157,4 +157,49 @@ describe('forceEnableImageSliceSync', () => {
     expect(removed).toContain('IMAGE_SLICE_SYNC_GROUP_0');
     expect(removed).not.toContain('IMAGE_SLICE_SYNC');
   });
+
+  it('never auto-links US cine clips, even from the same series', () => {
+    const linked = modality => {
+      const added = [];
+      const displaySets = ['a', 'b'].map(uid => ({
+        displaySetInstanceUID: uid,
+        Modality: modality,
+        instances: [{ Modality: modality, StudyInstanceUID: 's', SeriesInstanceUID: 'one' }],
+      }));
+      forceEnableImageSliceSync({
+        servicesManager: {
+          services: {
+            viewportGridService: {
+              getState: () => ({
+                viewports: new Map(
+                  displaySets.map((ds, i) => [
+                    `vp${i}`,
+                    {
+                      displaySetInstanceUIDs: [ds.displaySetInstanceUID],
+                      viewportOptions: { viewportId: `vp${i}` },
+                    },
+                  ])
+                ),
+              }),
+            },
+            displaySetService: {
+              getDisplaySetByUID: uid => displaySets.find(ds => ds.displaySetInstanceUID === uid),
+            },
+            cornerstoneViewportService: {
+              getCornerstoneViewport: () => ({ getRenderingEngine: () => ({ id: 're' }) }),
+            },
+            customizationService: { getCustomization: () => ['OT', 'US'] },
+            syncGroupService: {
+              getSynchronizersForViewport: () => [],
+              removeViewportFromSyncGroup: () => {},
+              addViewportToSyncGroup: viewportId => added.push(viewportId),
+            },
+          },
+        },
+      });
+      return added;
+    };
+    expect(linked('US')).toEqual([]);
+    expect(linked('CT')).toEqual(['vp0', 'vp1']);
+  });
 });

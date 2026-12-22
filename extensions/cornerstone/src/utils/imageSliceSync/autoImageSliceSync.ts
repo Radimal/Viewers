@@ -305,8 +305,16 @@ export function findUnlinkedSyncablePair({ servicesManager }): {
 
 /** Tear down existing auto sync groups and regroup all populated viewports. */
 export function forceEnableImageSliceSync({ servicesManager }) {
-  const { syncGroupService, viewportGridService, displaySetService, cornerstoneViewportService } =
-    servicesManager.services;
+  const {
+    syncGroupService,
+    viewportGridService,
+    displaySetService,
+    cornerstoneViewportService,
+    customizationService,
+  } = servicesManager.services;
+  const cineModalities: string[] = customizationService?.getCustomization(
+    'autoCineModalities'
+  ) ?? ['OT', 'US'];
 
   let { viewports } = viewportGridService.getState();
   viewports = [...viewports.values()];
@@ -321,6 +329,11 @@ export function forceEnableImageSliceSync({ servicesManager }) {
     for (const displaySetInstanceUID of displaySetInstanceUIDs) {
       const displaySet = displaySetService.getDisplaySetByUID(displaySetInstanceUID);
 
+      // Radimal: cine modalities (US clips) are not slices of one scan. A US study keeps its clips
+      // in one series, so the same-series rule would lock every pair of clips together.
+      if (cineModalities.includes(displaySet?.Modality)) {
+        return false;
+      }
       if (displaySet && (displaySet.isReconstructable || displaySet.Modality)) {
         return true;
       }
