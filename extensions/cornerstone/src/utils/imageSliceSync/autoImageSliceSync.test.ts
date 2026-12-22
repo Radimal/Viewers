@@ -260,11 +260,51 @@ describe('forceEnableImageSliceSync', () => {
     expect(added).toEqual([]);
   });
 
+  it('leaves Frame View cells alone, which show one clip at different frames', () => {
+    const linked = syncIds => {
+      const added = [];
+      const clip = {
+        displaySetInstanceUID: 'clip',
+        Modality: 'US',
+        instances: [{ Modality: 'US', StudyInstanceUID: 's', SeriesInstanceUID: 'one' }],
+      };
+      forceEnableImageSliceSync({
+        servicesManager: {
+          services: {
+            viewportGridService: {
+              getState: () => ({
+                viewports: new Map(
+                  ['vp0', 'vp1'].map(viewportId => [
+                    viewportId,
+                    { displaySetInstanceUIDs: ['clip'], viewportOptions: { viewportId } },
+                  ])
+                ),
+              }),
+            },
+            displaySetService: { getDisplaySetByUID: () => clip },
+            cornerstoneViewportService: {
+              getCornerstoneViewport: () => ({ getRenderingEngine: () => ({ id: 're' }) }),
+            },
+            syncGroupService: {
+              getSynchronizersForViewport: () => syncIds.map(id => ({ id })),
+              removeViewportFromSyncGroup: () => {},
+              addViewportToSyncGroup: viewportId => added.push(viewportId),
+            },
+          },
+        },
+      });
+      return added;
+    };
+    expect(linked(['zoompansync', 'wlsync', 'frameViewSync'])).toEqual([]);
+    expect(linked(['zoompansync', 'wlsync'])).toEqual(['vp0', 'vp1']);
+  });
+
   it('unlinks every viewport before regrouping, even ones that no longer sync', () => {
     const removed = [];
     const displaySets = [
       { displaySetInstanceUID: 'ct', Modality: 'CT', instances: [{ Modality: 'CT' }] },
-      { displaySetInstanceUID: 'us', Modality: 'US', instances: [{ Modality: 'US' }] },
+      // No modality and not reconstructable: auto sync skips it, leaving one syncable viewport.
+      { displaySetInstanceUID: 'other', instances: [{}] },
     ];
     forceEnableImageSliceSync({
       servicesManager: {
