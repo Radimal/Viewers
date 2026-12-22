@@ -157,4 +157,140 @@ describe('forceEnableImageSliceSync', () => {
     expect(removed).toContain('IMAGE_SLICE_SYNC_GROUP_0');
     expect(removed).not.toContain('IMAGE_SLICE_SYNC');
   });
+
+  it('never auto-links US cine clips, even from the same series', () => {
+    const linked = modality => {
+      const added = [];
+      const displaySets = ['a', 'b'].map(uid => ({
+        displaySetInstanceUID: uid,
+        Modality: modality,
+        instances: [{ Modality: modality, StudyInstanceUID: 's', SeriesInstanceUID: 'one' }],
+      }));
+      forceEnableImageSliceSync({
+        servicesManager: {
+          services: {
+            viewportGridService: {
+              getState: () => ({
+                viewports: new Map(
+                  displaySets.map((ds, i) => [
+                    `vp${i}`,
+                    {
+                      displaySetInstanceUIDs: [ds.displaySetInstanceUID],
+                      viewportOptions: { viewportId: `vp${i}` },
+                    },
+                  ])
+                ),
+              }),
+            },
+            displaySetService: {
+              getDisplaySetByUID: uid => displaySets.find(ds => ds.displaySetInstanceUID === uid),
+            },
+            cornerstoneViewportService: {
+              getCornerstoneViewport: () => ({ getRenderingEngine: () => ({ id: 're' }) }),
+            },
+            // A mode can empty autoCineModalities; clips must still not link.
+            customizationService: { getCustomization: () => [] },
+            syncGroupService: {
+              getSynchronizersForViewport: () => [],
+              removeViewportFromSyncGroup: () => {},
+              addViewportToSyncGroup: viewportId => added.push(viewportId),
+            },
+          },
+        },
+      });
+      return added;
+    };
+    expect(linked('US')).toEqual([]);
+    expect(linked('CT')).toEqual(['vp0', 'vp1']);
+  });
+
+  it('only tears down auto sync when the user turned it off', () => {
+    const removed = [];
+    const added = [];
+    const displaySets = ['a', 'b'].map(uid => ({
+      displaySetInstanceUID: uid,
+      Modality: 'CT',
+      instances: [{ Modality: 'CT', StudyInstanceUID: 's', SeriesInstanceUID: 'one' }],
+    }));
+    localStorage.setItem('disableAutoSync', 'true');
+    try {
+      forceEnableImageSliceSync({
+        servicesManager: {
+          services: {
+            viewportGridService: {
+              getState: () => ({
+                viewports: new Map(
+                  displaySets.map((ds, i) => [
+                    `vp${i}`,
+                    {
+                      displaySetInstanceUIDs: [ds.displaySetInstanceUID],
+                      viewportOptions: { viewportId: `vp${i}` },
+                    },
+                  ])
+                ),
+              }),
+            },
+            displaySetService: {
+              getDisplaySetByUID: uid => displaySets.find(ds => ds.displaySetInstanceUID === uid),
+            },
+            cornerstoneViewportService: {
+              getCornerstoneViewport: () => ({ getRenderingEngine: () => ({ id: 're' }) }),
+            },
+            syncGroupService: {
+              getSynchronizersForViewport: () => [
+                { id: 'IMAGE_SLICE_SYNC' },
+                { id: 'IMAGE_SLICE_SYNC_GROUP_0' },
+              ],
+              removeViewportFromSyncGroup: (viewportId, engineId, syncId) => removed.push(syncId),
+              addViewportToSyncGroup: viewportId => added.push(viewportId),
+            },
+          },
+        },
+      });
+    } finally {
+      localStorage.removeItem('disableAutoSync');
+    }
+    expect(removed).toContain('IMAGE_SLICE_SYNC_GROUP_0');
+    expect(removed).not.toContain('IMAGE_SLICE_SYNC');
+    expect(added).toEqual([]);
+  });
+
+  it('unlinks a viewport that switched to a US clip, even with one syncable viewport left', () => {
+    const removed = [];
+    const displaySets = [
+      { displaySetInstanceUID: 'ct', Modality: 'CT', instances: [{ Modality: 'CT' }] },
+      { displaySetInstanceUID: 'us', Modality: 'US', instances: [{ Modality: 'US' }] },
+    ];
+    forceEnableImageSliceSync({
+      servicesManager: {
+        services: {
+          viewportGridService: {
+            getState: () => ({
+              viewports: new Map(
+                displaySets.map((ds, i) => [
+                  `vp${i}`,
+                  {
+                    displaySetInstanceUIDs: [ds.displaySetInstanceUID],
+                    viewportOptions: { viewportId: `vp${i}` },
+                  },
+                ])
+              ),
+            }),
+          },
+          displaySetService: {
+            getDisplaySetByUID: uid => displaySets.find(ds => ds.displaySetInstanceUID === uid),
+          },
+          cornerstoneViewportService: {
+            getCornerstoneViewport: () => ({ getRenderingEngine: () => ({ id: 're' }) }),
+          },
+          syncGroupService: {
+            getSynchronizersForViewport: () => [{ id: 'IMAGE_SLICE_SYNC_GROUP_0' }],
+            removeViewportFromSyncGroup: viewportId => removed.push(viewportId),
+            addViewportToSyncGroup: () => {},
+          },
+        },
+      },
+    });
+    expect(removed.sort()).toEqual(['vp0', 'vp1']);
+  });
 });
