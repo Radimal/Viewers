@@ -57,6 +57,7 @@ import WheelZoomTool from './tools/WheelZoomTool';
 import { applyAnnotationColor, followAnnotationColor } from './utils/annotationColor';
 import ImageOverlayViewerTool from './tools/ImageOverlayViewerTool';
 import SeriesWheelStackScrollTool from './tools/SeriesWheelStackScrollTool';
+import TailFirstArrowAnnotateTool from './tools/TailFirstArrowAnnotateTool';
 
 export default function initCornerstoneTools(configuration = {}) {
   CrosshairsTool.isAnnotation = false;
@@ -94,7 +95,7 @@ export default function initCornerstoneTools(configuration = {}) {
   addTool(EllipticalROITool);
   addTool(CircleROITool);
   addTool(BidirectionalTool);
-  addTool(ArrowAnnotateTool);
+  addTool(TailFirstArrowAnnotateTool); // Radimal: the arrow points where the drag ends, registered as 'ArrowAnnotate'
   addTool(DragProbeTool);
   addTool(AngleTool);
   addTool(CobbAngleTool);
