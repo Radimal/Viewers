@@ -18,10 +18,11 @@ the whole fork divergence, hundreds of files the PR never touched.
 
 - `pnpm test` runs the Jest unit suite (`test:unit`). This branch uses pnpm (`packageManager` in
   `package.json`, `pnpm-lock.yaml`); a `yarn.lock` appearing in the diff means the wrong tool ran.
-- **No workflow runs the unit suite.** `.circleci/config.yml` is inherited from upstream OHIF and no
-  CircleCI check runs on this repo's PRs. A local run is the only unit-test gate there is.
+- **`unit-tests.yml` runs the unit suite** (`pnpm exec jest --ci`) on every PR into a `v3.13.*`
+  branch. Read its result in the PR's checks instead of reporting that no workflow runs the tests.
+  `.circleci/config.yml` is inherited from upstream OHIF and never runs here.
 - Playwright runs only on PRs into `master` or `release/*`, so a PR into a `v3.*.radimal` branch
-  gets no test checks at all. An empty or green checks list there is not evidence.
+  gets no end-to-end checks: a green Unit Tests check says nothing about behaviour in the browser.
 
 ## Deploy
 
