@@ -507,9 +507,7 @@ function UserPreferencesModalDefault({ hide }: { hide: () => void }) {
           </div>
           <div className="flex items-center justify-between gap-2">
             <span className="text-foreground text-base">
-              {t('DisableAutoSync', {
-                defaultValue: 'Turn Off Automatic Sync (Use the Sync Button Instead)',
-              })}
+              {t('DisableAutoSync', { defaultValue: 'Turn Off Automatic Sync' })}
             </span>
             <Checkbox
               checked={state.disableAutoSync}

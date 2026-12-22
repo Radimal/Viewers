@@ -22,6 +22,9 @@ const SYNC_ID_PREFIX = 'IMAGE_SLICE_SYNC';
 // regrouping must leave it alone, or a click made while images are still
 // loading is undone by the next regroup.
 const AUTO_GROUP_PREFIX = `${SYNC_ID_PREFIX}_GROUP_`;
+// The Frame View hanging protocol's sync (hps/frameView.ts): each cell shows the same clip, one
+// frame further on.
+const FRAME_VIEW_SYNC_ID = 'frameViewSync';
 const ANATOMY_KEYWORDS = [
   'head',
   'brain',
@@ -303,10 +306,6 @@ export function findUnlinkedSyncablePair({ servicesManager }): {
   return mismatch;
 }
 
-// Never auto-linked. Fixed here, not read from autoCineModalities: that only controls cine
-// auto-play, and a mode that turns auto-play off (usAnnotation sets it to []) must not re-link clips.
-const CINE_MODALITIES = ['US', 'OT'];
-
 /** User preference (Preferences > Turn Off Automatic Sync), read per regroup. */
 const autoSyncDisabled = () => {
   try {
@@ -325,8 +324,9 @@ export function forceEnableImageSliceSync({ servicesManager }) {
     viewport => viewport.displaySetInstanceUIDs && viewport.displaySetInstanceUIDs.length
   );
 
-  // Tear down every populated viewport's auto groups first, including ones about to be skipped
-  // (a viewport that just switched to a US clip) and with fewer than 2 left, so none stays linked.
+  // Tear down every populated viewport's auto groups first, even if auto sync is off or fewer than
+  // 2 viewports can sync, so none stays linked.
+  const frameViewIds = new Set();
   populated.forEach(gridViewport => {
     const { viewportId } = gridViewport.viewportOptions;
     const viewport = cornerstoneViewportService.getCornerstoneViewport(viewportId);
@@ -334,6 +334,9 @@ export function forceEnableImageSliceSync({ servicesManager }) {
     if (viewport) {
       const syncStates = syncGroupService.getSynchronizersForViewport(viewportId);
       syncStates.forEach(syncState => {
+        if (syncState.id === FRAME_VIEW_SYNC_ID) {
+          frameViewIds.add(viewportId);
+        }
         if (syncState.id.startsWith(AUTO_GROUP_PREFIX)) {
           try {
             syncGroupService.removeViewportFromSyncGroup(
@@ -356,16 +359,16 @@ export function forceEnableImageSliceSync({ servicesManager }) {
   }
 
   const viewports = populated.filter(viewport => {
-    const { displaySetInstanceUIDs } = viewport;
+    const { displaySetInstanceUIDs, viewportOptions } = viewport;
+
+    // Slice sync would pull every Frame View cell to the same frame, undoing the offsets.
+    if (frameViewIds.has(viewportOptions.viewportId)) {
+      return false;
+    }
 
     for (const displaySetInstanceUID of displaySetInstanceUIDs) {
       const displaySet = displaySetService.getDisplaySetByUID(displaySetInstanceUID);
 
-      // Radimal: cine clips are not slices of one scan. A US study keeps its clips in one series,
-      // so the same-series rule would lock every pair of clips together.
-      if (CINE_MODALITIES.includes(displaySet?.Modality)) {
-        return false;
-      }
       if (displaySet && (displaySet.isReconstructable || displaySet.Modality)) {
         return true;
       }
