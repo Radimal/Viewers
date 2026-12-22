@@ -202,4 +202,55 @@ describe('forceEnableImageSliceSync', () => {
     expect(linked('US')).toEqual([]);
     expect(linked('CT')).toEqual(['vp0', 'vp1']);
   });
+
+  it('only tears down auto sync when the user turned it off', () => {
+    const removed = [];
+    const added = [];
+    const displaySets = ['a', 'b'].map(uid => ({
+      displaySetInstanceUID: uid,
+      Modality: 'CT',
+      instances: [{ Modality: 'CT', StudyInstanceUID: 's', SeriesInstanceUID: 'one' }],
+    }));
+    localStorage.setItem('disableAutoSync', 'true');
+    try {
+      forceEnableImageSliceSync({
+        servicesManager: {
+          services: {
+            viewportGridService: {
+              getState: () => ({
+                viewports: new Map(
+                  displaySets.map((ds, i) => [
+                    `vp${i}`,
+                    {
+                      displaySetInstanceUIDs: [ds.displaySetInstanceUID],
+                      viewportOptions: { viewportId: `vp${i}` },
+                    },
+                  ])
+                ),
+              }),
+            },
+            displaySetService: {
+              getDisplaySetByUID: uid => displaySets.find(ds => ds.displaySetInstanceUID === uid),
+            },
+            cornerstoneViewportService: {
+              getCornerstoneViewport: () => ({ getRenderingEngine: () => ({ id: 're' }) }),
+            },
+            syncGroupService: {
+              getSynchronizersForViewport: () => [
+                { id: 'IMAGE_SLICE_SYNC' },
+                { id: 'IMAGE_SLICE_SYNC_GROUP_0' },
+              ],
+              removeViewportFromSyncGroup: (viewportId, engineId, syncId) => removed.push(syncId),
+              addViewportToSyncGroup: viewportId => added.push(viewportId),
+            },
+          },
+        },
+      });
+    } finally {
+      localStorage.removeItem('disableAutoSync');
+    }
+    expect(removed).toContain('IMAGE_SLICE_SYNC_GROUP_0');
+    expect(removed).not.toContain('IMAGE_SLICE_SYNC');
+    expect(added).toEqual([]);
+  });
 });

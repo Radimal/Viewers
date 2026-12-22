@@ -231,6 +231,8 @@ function UserPreferencesModalDefault({ hide }: { hide: () => void }) {
     zoomTowardCursor: localStorage.getItem('zoomTowardCursor') === 'true',
     // Read by the StackScroll tool on every wheel event; off = wheel does nothing on one image.
     wheelStepsSeries: localStorage.getItem('wheelStepsSeries') === 'true',
+    // Read by auto slice sync on every regroup; on = viewports link only via the sync button.
+    disableAutoSync: localStorage.getItem('disableAutoSync') === 'true',
     pinnedTools: getPinnedToolsPref(),
     annotationColor: getAnnotationColor(),
     // Radimal (3.10 parity): auto-reopen the saved multi-monitor layout when a
@@ -299,6 +301,7 @@ function UserPreferencesModalDefault({ hide }: { hide: () => void }) {
       invertZoom: false,
       zoomTowardCursor: false,
       wheelStepsSeries: false,
+      disableAutoSync: false,
       annotationColor: null,
     }));
     MOUSE_TOOL_OPTIONS.forEach(toolName =>
@@ -500,6 +503,18 @@ function UserPreferencesModalDefault({ hide }: { hide: () => void }) {
               checked={state.wheelStepsSeries}
               onCheckedChange={value => setState(s => ({ ...s, wheelStepsSeries: !!value }))}
               aria-label="Scroll Wheel Changes Series on Single Images"
+            />
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-foreground text-base">
+              {t('DisableAutoSync', {
+                defaultValue: 'Turn Off Automatic Sync (Use the Sync Button Instead)',
+              })}
+            </span>
+            <Checkbox
+              checked={state.disableAutoSync}
+              onCheckedChange={value => setState(s => ({ ...s, disableAutoSync: !!value }))}
+              aria-label="Turn Off Automatic Sync"
             />
           </div>
           <div className="flex items-center justify-between gap-2">
@@ -711,6 +726,7 @@ function UserPreferencesModalDefault({ hide }: { hide: () => void }) {
                 localStorage.setItem('invertZoom', String(state.invertZoom));
                 localStorage.setItem('zoomTowardCursor', String(state.zoomTowardCursor));
                 localStorage.setItem('wheelStepsSeries', String(state.wheelStepsSeries));
+                localStorage.setItem('disableAutoSync', String(state.disableAutoSync));
                 localStorage.setItem(PINNED_TOOLS_KEY, JSON.stringify(state.pinnedTools));
               } catch (e) {
                 /* storage unavailable */

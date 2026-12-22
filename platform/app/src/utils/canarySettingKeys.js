@@ -22,6 +22,7 @@ export const CANARY_SETTING_KEYS = [
   'zoomSpeed',
   'zoomTowardCursor',
   'wheelStepsSeries',
+  'disableAutoSync',
   'userLayoutPreference',
   'userLayoutPreferenceByModality',
   'openAdditionalWindowsOnStart',

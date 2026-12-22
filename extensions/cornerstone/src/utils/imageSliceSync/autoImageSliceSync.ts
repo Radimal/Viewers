@@ -303,6 +303,15 @@ export function findUnlinkedSyncablePair({ servicesManager }): {
   return mismatch;
 }
 
+/** User preference (Preferences > Turn Off Automatic Sync), read per regroup. */
+const autoSyncDisabled = () => {
+  try {
+    return localStorage.getItem('disableAutoSync') === 'true';
+  } catch (e) {
+    return false;
+  }
+};
+
 /** Tear down existing auto sync groups and regroup all populated viewports. */
 export function forceEnableImageSliceSync({ servicesManager }) {
   const {
@@ -366,6 +375,12 @@ export function forceEnableImageSliceSync({ servicesManager }) {
       });
     }
   });
+
+  // Radimal preference: auto groups were just torn down above, so ticking it takes effect on the
+  // next regroup without a reload; the manual sync button still works.
+  if (autoSyncDisabled()) {
+    return;
+  }
 
   const syncGroups = groupViewportsByCompatibility(viewports, displaySetService);
 
