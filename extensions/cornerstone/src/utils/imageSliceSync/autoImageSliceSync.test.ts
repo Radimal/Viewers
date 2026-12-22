@@ -188,7 +188,8 @@ describe('forceEnableImageSliceSync', () => {
             cornerstoneViewportService: {
               getCornerstoneViewport: () => ({ getRenderingEngine: () => ({ id: 're' }) }),
             },
-            customizationService: { getCustomization: () => ['OT', 'US'] },
+            // A mode can empty autoCineModalities; clips must still not link.
+            customizationService: { getCustomization: () => [] },
             syncGroupService: {
               getSynchronizersForViewport: () => [],
               removeViewportFromSyncGroup: () => {},
@@ -252,5 +253,44 @@ describe('forceEnableImageSliceSync', () => {
     expect(removed).toContain('IMAGE_SLICE_SYNC_GROUP_0');
     expect(removed).not.toContain('IMAGE_SLICE_SYNC');
     expect(added).toEqual([]);
+  });
+
+  it('unlinks a viewport that switched to a US clip, even with one syncable viewport left', () => {
+    const removed = [];
+    const displaySets = [
+      { displaySetInstanceUID: 'ct', Modality: 'CT', instances: [{ Modality: 'CT' }] },
+      { displaySetInstanceUID: 'us', Modality: 'US', instances: [{ Modality: 'US' }] },
+    ];
+    forceEnableImageSliceSync({
+      servicesManager: {
+        services: {
+          viewportGridService: {
+            getState: () => ({
+              viewports: new Map(
+                displaySets.map((ds, i) => [
+                  `vp${i}`,
+                  {
+                    displaySetInstanceUIDs: [ds.displaySetInstanceUID],
+                    viewportOptions: { viewportId: `vp${i}` },
+                  },
+                ])
+              ),
+            }),
+          },
+          displaySetService: {
+            getDisplaySetByUID: uid => displaySets.find(ds => ds.displaySetInstanceUID === uid),
+          },
+          cornerstoneViewportService: {
+            getCornerstoneViewport: () => ({ getRenderingEngine: () => ({ id: 're' }) }),
+          },
+          syncGroupService: {
+            getSynchronizersForViewport: () => [{ id: 'IMAGE_SLICE_SYNC_GROUP_0' }],
+            removeViewportFromSyncGroup: viewportId => removed.push(viewportId),
+            addViewportToSyncGroup: () => {},
+          },
+        },
+      },
+    });
+    expect(removed.sort()).toEqual(['vp0', 'vp1']);
   });
 });

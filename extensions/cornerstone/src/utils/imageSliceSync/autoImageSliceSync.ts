@@ -303,6 +303,10 @@ export function findUnlinkedSyncablePair({ servicesManager }): {
   return mismatch;
 }
 
+// Never auto-linked. Fixed here, not read from autoCineModalities: that only controls cine
+// auto-play, and a mode that turns auto-play off (usAnnotation sets it to []) must not re-link clips.
+const CINE_MODALITIES = ['US', 'OT'];
+
 /** User preference (Preferences > Turn Off Automatic Sync), read per regroup. */
 const autoSyncDisabled = () => {
   try {
@@ -314,47 +318,16 @@ const autoSyncDisabled = () => {
 
 /** Tear down existing auto sync groups and regroup all populated viewports. */
 export function forceEnableImageSliceSync({ servicesManager }) {
-  const {
-    syncGroupService,
-    viewportGridService,
-    displaySetService,
-    cornerstoneViewportService,
-    customizationService,
-  } = servicesManager.services;
-  const cineModalities: string[] = customizationService?.getCustomization(
-    'autoCineModalities'
-  ) ?? ['OT', 'US'];
+  const { syncGroupService, viewportGridService, displaySetService, cornerstoneViewportService } =
+    servicesManager.services;
 
-  let { viewports } = viewportGridService.getState();
-  viewports = [...viewports.values()];
-
-  viewports = viewports.filter(
+  const populated = [...viewportGridService.getState().viewports.values()].filter(
     viewport => viewport.displaySetInstanceUIDs && viewport.displaySetInstanceUIDs.length
   );
 
-  viewports = viewports.filter(viewport => {
-    const { displaySetInstanceUIDs } = viewport;
-
-    for (const displaySetInstanceUID of displaySetInstanceUIDs) {
-      const displaySet = displaySetService.getDisplaySetByUID(displaySetInstanceUID);
-
-      // Radimal: cine modalities (US clips) are not slices of one scan. A US study keeps its clips
-      // in one series, so the same-series rule would lock every pair of clips together.
-      if (cineModalities.includes(displaySet?.Modality)) {
-        return false;
-      }
-      if (displaySet && (displaySet.isReconstructable || displaySet.Modality)) {
-        return true;
-      }
-    }
-    return false;
-  });
-
-  if (viewports.length < 2) {
-    return;
-  }
-
-  viewports.forEach(gridViewport => {
+  // Tear down every populated viewport's auto groups first, including ones about to be skipped
+  // (a viewport that just switched to a US clip) and with fewer than 2 left, so none stays linked.
+  populated.forEach(gridViewport => {
     const { viewportId } = gridViewport.viewportOptions;
     const viewport = cornerstoneViewportService.getCornerstoneViewport(viewportId);
 
@@ -379,6 +352,28 @@ export function forceEnableImageSliceSync({ servicesManager }) {
   // Radimal preference: auto groups were just torn down above, so ticking it takes effect on the
   // next regroup without a reload; the manual sync button still works.
   if (autoSyncDisabled()) {
+    return;
+  }
+
+  const viewports = populated.filter(viewport => {
+    const { displaySetInstanceUIDs } = viewport;
+
+    for (const displaySetInstanceUID of displaySetInstanceUIDs) {
+      const displaySet = displaySetService.getDisplaySetByUID(displaySetInstanceUID);
+
+      // Radimal: cine clips are not slices of one scan. A US study keeps its clips in one series,
+      // so the same-series rule would lock every pair of clips together.
+      if (CINE_MODALITIES.includes(displaySet?.Modality)) {
+        return false;
+      }
+      if (displaySet && (displaySet.isReconstructable || displaySet.Modality)) {
+        return true;
+      }
+    }
+    return false;
+  });
+
+  if (viewports.length < 2) {
     return;
   }
 
