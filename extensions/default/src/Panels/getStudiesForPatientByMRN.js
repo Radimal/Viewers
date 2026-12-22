@@ -34,7 +34,13 @@ async function getStudiesForPatientByMRN(dataSource, qidoForStudyUID) {
       ],
     })
   );
-  const studies = (await Promise.all(searches)).flat();
+  // One failed casing must not hide the priors the others found; fail only if every search did.
+  const results = await Promise.allSettled(searches);
+  const found = results.filter(r => r.status === 'fulfilled');
+  if (!found.length) {
+    throw results[0].reason;
+  }
+  const studies = found.flatMap(r => r.value);
   return [...new Map(studies.map(study => [study.studyInstanceUid, study])).values()];
 }
 

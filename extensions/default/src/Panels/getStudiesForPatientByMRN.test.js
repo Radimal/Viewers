@@ -23,6 +23,21 @@ describe('getStudiesForPatientByMRN', () => {
     expect(dataSource.query.studies.search).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps the priors from the searches that worked when another casing fails', async () => {
+    dataSource.query.studies.search.mockImplementationOnce(async () => {
+      throw new Error('502');
+    });
+    const studies = await getStudiesForPatientByMRN(dataSource, [{ mrn: 'AbC123' }]);
+    expect(studies.map(s => s.studyInstanceUid).sort()).toEqual(['dx', 'us']);
+  });
+
+  it('fails when every search fails', async () => {
+    const failing = {
+      query: { studies: { search: async () => Promise.reject(new Error('down')) } },
+    };
+    await expect(getStudiesForPatientByMRN(failing, [{ mrn: 'AbC123' }])).rejects.toThrow('down');
+  });
+
   it('returns the study as is when it has no PatientID', async () => {
     const qido = [{ mrn: '' }];
     expect(await getStudiesForPatientByMRN(dataSource, qido)).toBe(qido);
