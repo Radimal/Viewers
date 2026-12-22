@@ -303,10 +303,6 @@ export function findUnlinkedSyncablePair({ servicesManager }): {
   return mismatch;
 }
 
-// Never auto-linked. Fixed here, not read from autoCineModalities: that only controls cine
-// auto-play, and a mode that turns auto-play off (usAnnotation sets it to []) must not re-link clips.
-const CINE_MODALITIES = ['US', 'OT'];
-
 /** User preference (Preferences > Turn Off Automatic Sync), read per regroup. */
 const autoSyncDisabled = () => {
   try {
@@ -361,11 +357,6 @@ export function forceEnableImageSliceSync({ servicesManager }) {
     for (const displaySetInstanceUID of displaySetInstanceUIDs) {
       const displaySet = displaySetService.getDisplaySetByUID(displaySetInstanceUID);
 
-      // Radimal: cine clips are not slices of one scan. A US study keeps its clips in one series,
-      // so the same-series rule would lock every pair of clips together.
-      if (CINE_MODALITIES.includes(displaySet?.Modality)) {
-        return false;
-      }
       if (displaySet && (displaySet.isReconstructable || displaySet.Modality)) {
         return true;
       }

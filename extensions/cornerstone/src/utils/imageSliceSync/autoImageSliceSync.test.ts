@@ -158,7 +158,7 @@ describe('forceEnableImageSliceSync', () => {
     expect(removed).not.toContain('IMAGE_SLICE_SYNC');
   });
 
-  it('never auto-links US cine clips, even from the same series', () => {
+  it('links US clips from one series by default, and not once auto sync is turned off', () => {
     const linked = modality => {
       const added = [];
       const displaySets = ['a', 'b'].map(uid => ({
@@ -188,8 +188,6 @@ describe('forceEnableImageSliceSync', () => {
             cornerstoneViewportService: {
               getCornerstoneViewport: () => ({ getRenderingEngine: () => ({ id: 're' }) }),
             },
-            // A mode can empty autoCineModalities; clips must still not link.
-            customizationService: { getCustomization: () => [] },
             syncGroupService: {
               getSynchronizersForViewport: () => [],
               removeViewportFromSyncGroup: () => {},
@@ -200,8 +198,15 @@ describe('forceEnableImageSliceSync', () => {
       });
       return added;
     };
-    expect(linked('US')).toEqual([]);
+    // Default: as before this preference existed (a reader asked to keep it).
+    expect(linked('US')).toEqual(['vp0', 'vp1']);
     expect(linked('CT')).toEqual(['vp0', 'vp1']);
+    localStorage.setItem('disableAutoSync', 'true');
+    try {
+      expect(linked('US')).toEqual([]);
+    } finally {
+      localStorage.removeItem('disableAutoSync');
+    }
   });
 
   it('only tears down auto sync when the user turned it off', () => {
@@ -255,7 +260,7 @@ describe('forceEnableImageSliceSync', () => {
     expect(added).toEqual([]);
   });
 
-  it('unlinks a viewport that switched to a US clip, even with one syncable viewport left', () => {
+  it('unlinks every viewport before regrouping, even ones that no longer sync', () => {
     const removed = [];
     const displaySets = [
       { displaySetInstanceUID: 'ct', Modality: 'CT', instances: [{ Modality: 'CT' }] },
