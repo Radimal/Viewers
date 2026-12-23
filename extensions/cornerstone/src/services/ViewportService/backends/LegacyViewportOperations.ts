@@ -103,6 +103,19 @@ export const legacyViewportOperations: IViewportOperations = {
   },
 
   reset(viewport: CoreTypes.IViewport): void {
+    if (viewport.type === 'volume3d') {
+      // cs3d's VolumeViewport3D.resetProperties starts an async setDefaultVolumeVOI (the
+      // series' DICOM window) without awaiting it, so that window lands on the restored
+      // preset and squeezes its colours to white. Restore the stored defaults directly.
+      const vp3d = viewport as CoreTypes.IVolumeViewport & { initialCamera?: CoreTypes.ICamera };
+      vp3d.setProperties(vp3d.getDefaultProperties(vp3d.getVolumeId()));
+      // resetProperties also restored the opening orientation; resetCamera keeps the current one.
+      if (vp3d.initialCamera) {
+        vp3d.setCamera(vp3d.initialCamera);
+      }
+      vp3d.resetCamera();
+      return;
+    }
     const vp = viewport as CoreTypes.IStackViewport;
     // A stack viewport whose first image hasn't loaded has nothing to reset, and
     // cs3d's resetProperties would crash reading its window/level.

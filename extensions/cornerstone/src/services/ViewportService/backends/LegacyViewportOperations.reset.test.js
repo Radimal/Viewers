@@ -54,3 +54,28 @@ describe('legacy reset before the first image loads', () => {
     expect(vp.resetCamera).toHaveBeenCalled();
   });
 });
+
+// cs3d's 3D resetProperties lands the series' DICOM window on the preset asynchronously,
+// rendering the volume white: 3D reset restores the stored defaults and opening camera itself.
+describe('legacy reset on a 3D viewport', () => {
+  it('restores the stored defaults and the opening camera, never resetProperties', () => {
+    const defaults = { preset: 'CT-Bone', voiRange: { lower: -3024, upper: 3071 } };
+    const initialCamera = { viewPlaneNormal: [0, -1, 0] };
+    const vp = {
+      type: 'volume3d',
+      initialCamera,
+      getVolumeId: () => 'vol',
+      getDefaultProperties: jest.fn(() => defaults),
+      setProperties: jest.fn(),
+      setCamera: jest.fn(),
+      resetCamera: jest.fn(),
+      resetProperties: jest.fn(),
+    };
+    legacyViewportOperations.reset(vp);
+    expect(vp.getDefaultProperties).toHaveBeenCalledWith('vol');
+    expect(vp.setProperties).toHaveBeenCalledWith(defaults);
+    expect(vp.setCamera).toHaveBeenCalledWith(initialCamera);
+    expect(vp.resetCamera).toHaveBeenCalled();
+    expect(vp.resetProperties).not.toHaveBeenCalled();
+  });
+});

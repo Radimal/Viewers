@@ -1314,16 +1314,21 @@ class CornerstoneViewportService
 
     volumesProperties.forEach(({ properties, volumeId }) => {
       timeoutViewportCallback(() => {
-        // Radimal: cs3d keeps the FIRST properties a viewport is given as its reset defaults. Any
-        // earlier setProperties (a LUT presentation, a W/L change) leaves the 3D preset out of
-        // them, and Reset (space) then restores the grey ramp instead of the preset.
+        viewport.setProperties(properties, volumeId);
+        // Radimal: Reset (space) on a 3D view first applies the series' DICOM window (a lung
+        // window, say), then the stored preset. The defaults hold no voiRange, so the preset's
+        // colours stay squeezed into that window and the volume renders white. Store the range
+        // the preset opened with, so Reset brings it back.
         if (properties.preset) {
           viewport.setDefaultProperties(
-            { ...viewport.getDefaultProperties(volumeId), ...properties },
+            {
+              ...viewport.getDefaultProperties(volumeId),
+              ...properties,
+              voiRange: viewport.getProperties(volumeId)?.voiRange,
+            },
             volumeId
           );
         }
-        viewport.setProperties(properties, volumeId);
         viewport.render();
       });
     });
