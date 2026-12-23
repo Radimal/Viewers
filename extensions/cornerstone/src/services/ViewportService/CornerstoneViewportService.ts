@@ -1315,6 +1315,20 @@ class CornerstoneViewportService
     volumesProperties.forEach(({ properties, volumeId }) => {
       timeoutViewportCallback(() => {
         viewport.setProperties(properties, volumeId);
+        // Radimal: Reset (space) on a 3D view first applies the series' DICOM window (a lung
+        // window, say), then the stored preset. The defaults hold no voiRange, so the preset's
+        // colours stay squeezed into that window and the volume renders white. Store the range
+        // the preset opened with, so Reset brings it back.
+        if (properties.preset) {
+          viewport.setDefaultProperties(
+            {
+              ...viewport.getDefaultProperties(volumeId),
+              ...properties,
+              voiRange: viewport.getProperties(volumeId)?.voiRange,
+            },
+            volumeId
+          );
+        }
         viewport.render();
       });
     });
