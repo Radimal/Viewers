@@ -103,12 +103,15 @@ export const legacyViewportOperations: IViewportOperations = {
   },
 
   reset(viewport: CoreTypes.IViewport): void {
-    if (viewport.type === 'volume3d') {
-      // cs3d's VolumeViewport3D.resetProperties starts an async setDefaultVolumeVOI (the
-      // series' DICOM window) without awaiting it, so that window lands on the restored
-      // preset and squeezes its colours to white. Restore the stored defaults directly.
-      const vp3d = viewport as CoreTypes.IVolumeViewport & { initialCamera?: CoreTypes.ICamera };
-      vp3d.setProperties(vp3d.getDefaultProperties(vp3d.getVolumeId()));
+    // cs3d's VolumeViewport3D.resetProperties starts an async setDefaultVolumeVOI (the
+    // series' DICOM window) without awaiting it, so that window lands on the restored
+    // preset and squeezes its colours to white. Restore the stored defaults directly. A 3D
+    // view with no stored preset keeps the cs3d path below.
+    const vp3d = viewport as CoreTypes.IVolumeViewport & { initialCamera?: CoreTypes.ICamera };
+    const defaults3d =
+      viewport.type === 'volume3d' ? vp3d.getDefaultProperties(vp3d.getVolumeId()) : undefined;
+    if (defaults3d?.preset) {
+      vp3d.setProperties(defaults3d);
       // resetProperties also restored the opening orientation; resetCamera keeps the current one.
       if (vp3d.initialCamera) {
         vp3d.setCamera(vp3d.initialCamera);

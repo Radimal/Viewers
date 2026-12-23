@@ -79,3 +79,20 @@ describe('legacy reset on a 3D viewport', () => {
     expect(vp.resetProperties).not.toHaveBeenCalled();
   });
 });
+
+describe('legacy reset on a 3D viewport with no stored preset', () => {
+  it('keeps the cs3d resetProperties path', () => {
+    const vp = {
+      type: 'volume3d',
+      getVolumeId: () => 'vol',
+      getDefaultProperties: () => ({}),
+      setProperties: jest.fn(),
+      resetProperties: jest.fn(),
+      resetCamera: jest.fn(),
+      getProperties: () => ({ invert: false }),
+    };
+    legacyViewportOperations.reset(vp);
+    expect(vp.resetProperties).toHaveBeenCalled();
+    expect(vp.setProperties).not.toHaveBeenCalled();
+  });
+});
